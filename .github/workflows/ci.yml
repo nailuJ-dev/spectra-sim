@@ -3,6 +3,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: "0 6 * * 1"
 
@@ -136,12 +137,13 @@ jobs:
           path: lcov.info
           if-no-files-found: ignore
 
-  # Weekly (schedule only): short fuzz run of every parser target on nightly.
+  # Check every parser on pull requests, weekly, and on manual dispatch.
   # RUSTUP_TOOLCHAIN overrides the repo's rust-toolchain.toml pin (1.85), since
   # cargo-fuzz needs nightly-only compiler flags.
   fuzz-smoke:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       RUSTUP_TOOLCHAIN: nightly
     strategy:
@@ -159,7 +161,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      - run: cargo fuzz run ${{ matrix.target }} -- -max_total_time=30 -timeout=10 -rss_limit_mb=2048 -max_len=65536
+      # ASan requires a supported dynamically linked target. Do not infer the
+      # target from the cargo-fuzz executable (which may itself use musl).
+      - run: rustup target add --toolchain nightly x86_64-unknown-linux-gnu
+      - run: cargo +nightly fuzz run ${{ matrix.target }} --target x86_64-unknown-linux-gnu -- -max_total_time=30 -timeout=10 -rss_limit_mb=2048 -max_len=65536
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

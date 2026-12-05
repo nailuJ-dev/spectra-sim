@@ -18,16 +18,27 @@ pub struct WaterState {
 
 impl WaterState {
     pub fn new(temperature_c: f64, salinity_psu: f64) -> Result<Self> {
-        if !temperature_c.is_finite() || !salinity_psu.is_finite() || salinity_psu < 0.0 {
+        let state = Self {
+            temperature_c,
+            salinity_psu,
+        };
+        state.validate()?;
+        Ok(state)
+    }
+
+    /// Reject invalid states, including values supplied through public fields.
+    pub fn validate(&self) -> Result<()> {
+        if !self.temperature_c.is_finite()
+            || self.temperature_c <= -273.15
+            || !self.salinity_psu.is_finite()
+            || self.salinity_psu < 0.0
+        {
             return Err(SimError::InvalidArgument(
-                "water temperature and salinity must be finite; salinity must be non-negative"
+                "water temperature must be finite and above absolute zero; salinity must be finite and non-negative"
                     .into(),
             ));
         }
-        Ok(Self {
-            temperature_c,
-            salinity_psu,
-        })
+        Ok(())
     }
 }
 
@@ -41,8 +52,14 @@ pub fn water_properties(
             "frequency_hz must be finite and positive".into(),
         ));
     }
+    state.validate()?;
     let mut validity = ValidityLedger::default();
     let conductivity = seawater_conductivity_s_per_m(state.temperature_c, state.salinity_psu);
+    if !conductivity.is_finite() || conductivity < 0.0 {
+        return Err(SimError::InvalidArgument(
+            "water model produced non-physical conductivity".into(),
+        ));
+    }
     let epsilon = match model {
         WaterPermittivityModel::ConductiveLowFrequency => {
             validity.record_model(
@@ -86,7 +103,7 @@ pub fn water_properties(
             )
         }
     };
-    Ok(MaterialProperties {
+    let properties = MaterialProperties {
         relative_permittivity: epsilon,
         relative_permeability: 1.0,
         conductivity_s_per_m: if model == WaterPermittivityModel::ConductiveLowFrequency {
@@ -95,7 +112,9 @@ pub fn water_properties(
             0.0
         },
         validity,
-    })
+    };
+    properties.validate()?;
+    Ok(properties)
 }
 
 fn static_permittivity_pure(t: f64) -> f64 {
