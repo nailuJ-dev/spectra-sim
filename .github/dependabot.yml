@@ -8,10 +8,7 @@ updates:
     directory: "/fuzz"
     schedule:
       interval: weekly
-  - package-ecosystem: cargo
-    directory: "/bindings/python"
-    schedule:
-      interval: weekly
+  # bindings/python belongs to the root Cargo workspace above.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

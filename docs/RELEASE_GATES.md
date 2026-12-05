@@ -34,7 +34,9 @@ Besides the checks above, `.github/workflows/ci.yml` runs:
 | `orekit-sidecar` | `mvn -q -B -f orekit-sidecar/pom.xml package` |
 | `coverage` | `cargo llvm-cov --all-features --fail-under-lines 76` (line-coverage floor of the root crate; raise it when coverage grows) |
 | `semver` | `cargo-semver-checks` against the baseline commit named in the job. Advisory (`continue-on-error`) until 0.5.0 is tagged; afterwards move `baseline-rev` to the tag and make it blocking |
-| `fuzz-smoke` | weekly (schedule only): 30 s of each of the 11 `cargo fuzz` targets in `fuzz/` |
+| `fuzz-smoke` | pull requests, weekly, and manual dispatch: 30 s of each of the 11 `cargo fuzz` targets in `fuzz/` |
+
+Fuzzing explicitly selects `x86_64-unknown-linux-gnu` with the nightly toolchain so AddressSanitizer is not accidentally used with static musl libc. A passing run requires all eleven fuzz jobs to complete; compilation failures do not count as executed campaigns.
 
 The root crate's `Cargo.lock` is checked with `cargo build --release --locked`; `fuzz/Cargo.lock` is committed separately because `fuzz/` is not a workspace member.
 

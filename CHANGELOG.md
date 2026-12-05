@@ -6,6 +6,11 @@
 ### Changed
 - The validity report now catalogues every model a scenario's jobs exercise: waveform synthesis, kTB noise, receiver impairments, antenna patterns, monostatic radar equation, constant RCS, array angle resolution, micro-Doppler index (experimental, so C-UAS runs with rotor targets report `EXPERIMENTAL`) and OFDM ISAC relations. The `scope` warning text changed accordingly.
 
+### Fixed
+- Configure Dependabot at the root Cargo workspace instead of independently updating `bindings/python`.
+- Select the GNU target explicitly for sanitizer-backed fuzzing; run parser smoke campaigns on pull requests and manual dispatch as well as the weekly schedule.
+- Validate water state at the public API boundary and reject non-finite or non-physical computed material properties; nominal model equations are unchanged.
+
 ## 0.5.0
 
 ### Added
