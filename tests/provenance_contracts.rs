@@ -81,3 +81,19 @@ fn replay_envelope_rejects_unknown_schema_and_control_chars() {
     m.simulator_version = "invalid\nversion".into();
     assert!(m.validate().is_err());
 }
+
+#[test]
+fn replay_rejects_inconsistent_seed_before_running() {
+    use spectra_sim::{canonical_sha256, verify_replay, RunKind, Scenario};
+
+    let mut scenario: Scenario =
+        serde_json::from_str(include_str!("../examples/scenarios/sigint_urban.json")).unwrap();
+    // No simulation job: the envelope must be rejected before dispatch.
+    scenario.sigint_job = None;
+    scenario.cuas_job = None;
+    let mut m = manifest();
+    m.scenario_sha256 = canonical_sha256(&scenario).unwrap();
+    m.seed = scenario.seed.wrapping_add(1);
+    let error = verify_replay(&scenario, &m, RunKind::Sigint).unwrap_err();
+    assert!(error.to_string().contains("seed does not match"));
+}
