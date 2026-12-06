@@ -56,6 +56,26 @@ jobs:
       - run: cargo test --lib --locked
       - run: cargo run --locked -- examples list
 
+  numeric-benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
+      - run: python3 -m unittest discover -s tools/tests -v
+      - run: cargo build --release --locked --example numeric_benchmark
+      - run: python3 tools/numeric_benchmark.py --binary target/release/examples/numeric_benchmark --out artifacts/numeric-benchmark.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: numeric-benchmark
+          path: artifacts/numeric-benchmark.json
+          if-no-files-found: warn
+
   python-adapters:
     runs-on: ubuntu-latest
     steps:

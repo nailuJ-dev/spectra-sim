@@ -29,3 +29,26 @@ validated by these tests).
 ## Model metadata registry
 
 `ValidityLedger::register_model` validates explicit metadata and finite ordered intervals, deduplicates identical model versions and rejects conflicting definitions. Scenario validity reports now use this API for their model catalogue; model-specific ledgers and domain evaluation still require migration. Metadata validation does not establish a model's scientific domain independently, and registration alone does not check whether a scenario lies in that domain.
+
+## General numerical benchmarks (v1)
+
+Run from the root of the repository:
+
+```bash
+cargo build --release --locked --example numeric_benchmark
+python3 tools/numeric_benchmark.py --binary target/release/examples/numeric_benchmark --out artifacts/numeric-benchmark.json
+```
+
+The example emits a bounded workload: 23 complex square-root cases across
+scales, a 16-word integer RNG reference sequence, 100,000 samples per
+distribution and five timed batches of 100,000 square roots after warm-up.
+The independent Python checker compares components with `cmath.sqrt`
+(relative tolerance 2e-12), checks the integer sequence exactly, and checks
+fixed-seed uniform and normal sample moments against broad analytical
+tolerances plus a uniform histogram chi-square limit. These are smoke tests,
+not statistical certification or field validation. The checker records
+compiler/target provenance, timings, wall time and Linux child CPU/RSS.
+Timing and memory are diagnostic only; shared runners do not support reliable
+absolute performance regression gates. Cross-platform measurements should
+be collected on comparable hardware and compiler configurations. No change
+to the simulator's physical models, replay format or RNG algorithm is made.

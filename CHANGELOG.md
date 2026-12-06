@@ -22,6 +22,8 @@
 
 - Stream directory provenance hashing, reject ambiguous paths and special files, and bound total bytes, depth and entry count.
 
+- Add a bounded numerical benchmark example and independent Python differential/statistical checker; upload structured benchmark reports in CI.
+
 ## 0.5.0
 
 ### Added
