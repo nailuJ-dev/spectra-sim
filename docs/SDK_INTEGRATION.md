@@ -103,3 +103,5 @@ Exit code 3 is new in 0.5.0; earlier versions exited with 2 for I/O errors as we
 ## Build context
 
 `provenance::BuildProvenance::current()` is an additive Rust API for recording compiler, target, profile, package version, RNG contract and an optional declared source revision. To set the revision, build with `SPECTRA_SOURCE_REVISION` set to the lowercase full commit hash. The declaration is not verified against a checkout. Missing metadata stays null. This does not change legacy replay JSON or output hashes, and is not an artifact signature or a guarantee of cross-platform equality. `canonical_sha256` hashes the crate's serde JSON representation, not an independent canonicalization standard.
+
+Directory provenance accepts regular files only and bounds the scan to 16 GiB, 100,000 entries and depth 64. File bytes are hashed incrementally with the existing length-prefixed representation. Use an immutable, trusted directory snapshot; same-size concurrent mutations are not guaranteed to be detected.

@@ -20,6 +20,8 @@
 - Pin external CI/release actions to resolved commit SHAs, add macOS/Windows library smoke tests, and record the CI source revision.
 - Verify exact release assets and checksums, request artifact attestations and container SBOM/provenance, and integrate validated metadata registration into scenario reports.
 
+- Stream directory provenance hashing, reject ambiguous paths and special files, and bound total bytes, depth and entry count.
+
 ## 0.5.0
 
 ### Added

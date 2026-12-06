@@ -15,3 +15,5 @@ Security controls:
 Please report vulnerabilities privately to the repository maintainer before public disclosure.
 
 Release workflows pin external actions by commit SHA and verify asset checksums before publication. Artifact attestations and container SBOM/provenance are configured but must be verified on a real release. Run the CLI only with trusted output directories; current file operations are not a sandbox against concurrent hostile filesystem changes.
+
+Directory provenance hashes stream regular files in bounded memory, reject symlinks and special files, and cap depth (64), entries (100,000), and total file bytes (16 GiB). The directory must be trusted and immutable during hashing: this is not protection against all filesystem races or same-size concurrent writes.
