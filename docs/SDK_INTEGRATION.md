@@ -75,8 +75,8 @@ To regenerate after changing a type: `cargo run -q -- schema scenario > schemas/
 
 `spectra-sim replay <scenario> <manifest> --kind sigint|cuas` (library: `verify_replay`) decides in this order:
 
-1. `ScenarioMismatch`: the hash of the scenario differs from `scenario_sha256`. Nothing is re-run.
-2. The scenario is re-run. If the new output hash equals `output_sha256` the result is `Match` (printed as `MATCH`, exit 0), whatever the manifest's version or schema tag.
+1. Validate the manifest envelope (supported manifest schema, lowercase SHA-256 digests, bounded version identifiers). Invalid envelopes are input errors. `ScenarioMismatch`: the hash of the scenario differs from `scenario_sha256`. Nothing is re-run.
+2. Reject a manifest seed inconsistent with the matching scenario. The scenario is then re-run. If the new output hash equals `output_sha256` the result is `Match` (printed as `MATCH`, exit 0), whatever the manifest's version or schema tag.
 3. Otherwise `VersionMismatch` if `simulator_version` differs from the running simulator,
 4. else `SchemaMismatch` if `output_schema_version` differs from the current one (this includes `unversioned` legacy manifests),
 5. else `OutputMismatch`: same simulator and schema, different output, i.e. a determinism or regression problem.
@@ -99,3 +99,7 @@ Exit code 3 is new in 0.5.0; earlier versions exited with 2 for I/O errors as we
 ## Satellite pass prediction (`space-pass`)
 
 `spectra-sim space-pass <config.json> --out DIR` reads a `PassConfig` (TLE, ground station, `start_utc`, `duration_s`, `step_s`, `carrier_frequency_hz`, `eop {format, path}`; schema `schemas/pass_config.schema.json`) and writes `pass.json` (`PassResult`, `schema_version` `spectra-sim-pass-v1`, `geometry` `light_time_corrected`; schema `schemas/pass_result.schema.json`), `elevation.svg` and `doppler.svg`. Samples carry `t_s`, `azimuth_deg`, `elevation_deg` (apparent, light-time corrected), `range_m`, `range_rate_m_per_s` (`(v_station(t) - v_sat(t - tau)) . u`), `doppler_hz` (one-way, first order, `-range_rate * f / c`), `doppler_rate_hz_per_s` (central difference, ±0.5 s), `light_time_s` and `visible`; `windows` lists contiguous visible runs at sample resolution. The transmit epoch is solved iteratively (tolerance 1e-12 s) in the TEME frame, which is quasi-inertial over the signal flight, so Earth rotation during the flight is included. EOP must cover the whole time grid; epochs outside the table are rejected, not extrapolated. Exit codes follow the table above (missing EOP file: 3; invalid config: 2).
+
+## Build context
+
+`provenance::BuildProvenance::current()` is an additive Rust API for recording compiler, target, profile, package version, RNG contract and an optional declared source revision. To set the revision, build with `SPECTRA_SOURCE_REVISION` set to the lowercase full commit hash. The declaration is not verified against a checkout. Missing metadata stays null. This does not change legacy replay JSON or output hashes, and is not an artifact signature or a guarantee of cross-platform equality. `canonical_sha256` hashes the crate's serde JSON representation, not an independent canonicalization standard.

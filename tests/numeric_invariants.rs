@@ -67,8 +67,8 @@ fn material_api_rejects_unrepresentable_extremes() {
 
 #[test]
 fn zero_thickness_stack_still_validates_all_inputs() {
-    let stack = MediumStack::new(vec![MediumLayer::new(Some(0.0), dielectric(0.0)).unwrap()])
-        .unwrap();
+    let stack =
+        MediumStack::new(vec![MediumLayer::new(Some(0.0), dielectric(0.0)).unwrap()]).unwrap();
     assert!(propagate_stack(&stack, 0.0, 0.0, Polarization::Te).is_err());
     assert!(propagate_stack(&stack, 1.0e6, f64::NAN, Polarization::Te).is_err());
     let result = propagate_stack(&stack, 1.0e6, 0.0, Polarization::Te).unwrap();

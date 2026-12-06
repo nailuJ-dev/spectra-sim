@@ -14,6 +14,9 @@
 - Stabilize the complex square root for finite inputs across scales and preserve small imaginary components; reject invalid vector normalization and unrepresentable derived material observables.
 - Revalidate public layer and stack fields, frequency and incidence even when no propagation distance is requested.
 
+- Validate replay envelopes and seed consistency before accepting a match; preserve legacy JSON fields and hash semantics.
+- Add an optional compile-time build context API and validated model metadata registration without changing existing output schemas.
+
 ## 0.5.0
 
 ### Added

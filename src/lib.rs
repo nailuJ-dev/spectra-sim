@@ -11,6 +11,7 @@ pub mod layers;
 pub mod materials;
 pub mod math;
 pub mod physics;
+pub mod provenance;
 pub mod radar;
 pub mod randomization;
 pub mod replay;

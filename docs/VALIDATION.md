@@ -25,3 +25,7 @@ not be assumed portable across builds or versions. The current layer-stack
 model is a simplified sequential transmission model, not a full multilayer
 scattering solver (multiple internal reflections and angle tracking are not
 validated by these tests).
+
+## Model metadata registry
+
+`ValidityLedger::register_model` validates explicit metadata and finite ordered intervals, deduplicates identical model versions and rejects conflicting definitions. It is an opt-in API; existing model reports have not been migrated. Metadata validation does not establish a model's scientific domain independently, and registration alone does not check whether a scenario lies in that domain.
