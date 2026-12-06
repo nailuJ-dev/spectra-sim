@@ -77,22 +77,32 @@ pub fn propagation_constant(
     let gamma = (jwm * sigma_plus_jwe).sqrt();
     let alpha = gamma.re.abs();
     let beta = gamma.im.abs();
-    let wavelength = if beta > f64::EPSILON {
-        std::f64::consts::TAU / beta
-    } else {
-        f64::INFINITY
-    };
-    let phase_velocity = if beta > f64::EPSILON {
-        omega / beta
-    } else {
-        f64::INFINITY
-    };
-    let skin_depth = if alpha > f64::EPSILON {
+    if !alpha.is_finite() || !beta.is_finite() || beta <= 0.0 {
+        return Err(SimError::InvalidArgument(
+            "propagation constant is not representable".into(),
+        ));
+    }
+    let wavelength = std::f64::consts::TAU / beta;
+    let phase_velocity = omega / beta;
+    let skin_depth = if alpha > 0.0 {
         1.0 / alpha
     } else {
         f64::INFINITY
     };
     let impedance = (jwm / sigma_plus_jwe).sqrt();
+    if !wavelength.is_finite()
+        || wavelength <= 0.0
+        || !phase_velocity.is_finite()
+        || phase_velocity <= 0.0
+        || (alpha > 0.0 && !skin_depth.is_finite())
+        || !impedance.re.is_finite()
+        || !impedance.im.is_finite()
+        || impedance.re <= 0.0
+    {
+        return Err(SimError::InvalidArgument(
+            "derived material observables are not representable".into(),
+        ));
+    }
     Ok(PropagationConstant {
         alpha_np_per_m: alpha,
         beta_rad_per_m: beta,

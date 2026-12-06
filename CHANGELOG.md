@@ -11,6 +11,9 @@
 - Select the GNU target explicitly for sanitizer-backed fuzzing; run parser smoke campaigns on pull requests and manual dispatch as well as the weekly schedule.
 - Validate water state at the public API boundary and reject non-finite or non-physical computed material properties; nominal model equations are unchanged.
 
+- Stabilize the complex square root for finite inputs across scales and preserve small imaginary components; reject invalid vector normalization and unrepresentable derived material observables.
+- Revalidate public layer and stack fields, frequency and incidence even when no propagation distance is requested.
+
 ## 0.5.0
 
 ### Added

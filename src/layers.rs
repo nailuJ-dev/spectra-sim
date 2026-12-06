@@ -13,18 +13,25 @@ pub struct MediumLayer {
 
 impl MediumLayer {
     pub fn new(thickness_m: Option<f64>, material: MaterialProperties) -> Result<Self> {
-        material.validate()?;
-        if let Some(value) = thickness_m {
+        let layer = Self {
+            thickness_m,
+            material,
+        };
+        layer.validate()?;
+        Ok(layer)
+    }
+
+    /// Validate even when construction bypassed `new` (e.g. deserialization).
+    pub fn validate(&self) -> Result<()> {
+        self.material.validate()?;
+        if let Some(value) = self.thickness_m {
             if !value.is_finite() || value < 0.0 {
                 return Err(SimError::InvalidArgument(
                     "layer thickness must be finite and non-negative".into(),
                 ));
             }
         }
-        Ok(Self {
-            thickness_m,
-            material,
-        })
+        Ok(())
     }
 }
 
@@ -35,12 +42,21 @@ pub struct MediumStack {
 
 impl MediumStack {
     pub fn new(layers: Vec<MediumLayer>) -> Result<Self> {
-        if layers.is_empty() {
+        let stack = Self { layers };
+        stack.validate()?;
+        Ok(stack)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.layers.is_empty() {
             return Err(SimError::InvalidArgument(
                 "medium stack requires at least one layer".into(),
             ));
         }
-        Ok(Self { layers })
+        for layer in &self.layers {
+            layer.validate()?;
+        }
+        Ok(())
     }
 }
 
@@ -57,9 +73,15 @@ pub fn propagate_stack(
     incidence_rad: f64,
     polarization: Polarization,
 ) -> Result<LayerPathResult> {
-    if stack.layers.is_empty() {
+    stack.validate()?;
+    if !frequency_hz.is_finite() || frequency_hz <= 0.0 {
         return Err(SimError::InvalidArgument(
-            "medium stack requires at least one layer".into(),
+            "frequency_hz must be finite and positive".into(),
+        ));
+    }
+    if !incidence_rad.is_finite() || incidence_rad.abs() >= std::f64::consts::FRAC_PI_2 {
+        return Err(SimError::InvalidArgument(
+            "incidence angle must be finite and within (-pi/2, pi/2)".into(),
         ));
     }
     let mut gain = Complex64::new(1.0, 0.0);
@@ -86,6 +108,9 @@ pub fn propagate_stack(
                 gain = gain * propagation;
             }
         }
+    }
+    if !gain.re.is_finite() || !gain.im.is_finite() || !gain.abs().is_finite() {
+        return Err(SimError::NonFinite);
     }
     let amplitude = gain.abs().max(f64::MIN_POSITIVE);
     Ok(LayerPathResult {
