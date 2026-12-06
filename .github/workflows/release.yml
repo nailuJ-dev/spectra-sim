@@ -6,9 +6,7 @@
 # `verify-tag` job refuses to continue unless the tag matches both the root
 # Cargo.toml package version and the sidecar pom.xml project version.
 #
-# Follow-up: third-party actions are pinned to major version tags (same as
-# ci.yml). Pinning them to full commit SHAs is a known hardening step that is
-# intentionally deferred because SHAs cannot be verified offline.
+# Third-party actions are pinned to full commit SHAs; comments record the source refs.
 
 name: release
 
@@ -20,11 +18,14 @@ on:
 permissions:
   contents: read
 
+env:
+  SPECTRA_SOURCE_REVISION: ${{ github.sha }}
+
 jobs:
   verify-tag:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Tag must match Cargo.toml and sidecar pom.xml versions
@@ -67,6 +68,14 @@ jobs:
             exit 1
           fi
           echo "Tag, Cargo.toml and sidecar pom.xml versions agree."
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - run: cargo test --all-targets --all-features --locked
+      - run: python3 -m unittest discover -s tools/tests -v
 
   binaries:
     needs: verify-tag
@@ -85,12 +94,15 @@ jobs:
             bin: spectra-sim.exe
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
       # No rust-cache / maven cache in this workflow: release artifacts are built from a clean state.
       - run: cargo build --release --locked
+      - run: cargo test --lib --locked
       - name: Compute asset name
         shell: bash
         env:
@@ -133,7 +145,7 @@ jobs:
           $line = "$hash  $($env:ASSET).zip`n"
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) "$zip.sha256"), $line, (New-Object System.Text.UTF8Encoding($false)))
           Get-Content "$zip.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: binaries-${{ matrix.label }}
           path: dist/*
@@ -143,10 +155,10 @@ jobs:
     needs: verify-tag
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "17"
@@ -168,20 +180,34 @@ jobs:
           jar_name="$(basename "${jars[0]}")"
           sha256sum "${jar_name}" > "${jar_name}.sha256"
           cat "${jar_name}.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sidecar
           path: dist/*
           if-no-files-found: error
 
+  verify-assets:
+    needs: [binaries, sidecar]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          pattern: "{binaries-*,sidecar}"
+          merge-multiple: true
+      - run: python3 tools/verify_release.py dist "$GITHUB_REF_NAME"
+
   docker:
-    needs: [verify-tag, binaries, sidecar]
+    needs: [verify-tag, verify-assets]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Compute lowercase image name
@@ -192,15 +218,15 @@ jobs:
         run: |
           set -euo pipefail
           echo "name=ghcr.io/$(printf '%s' "${REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "${GITHUB_OUTPUT}"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image tags and labels
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ${{ steps.image.outputs.name }}
           # `latest` only for stable tags; any tag with a `-` suffix is a prerelease.
@@ -213,12 +239,15 @@ jobs:
           labels: |
             org.opencontainers.image.licenses=Apache-2.0 OR MIT
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         env:
           # Keep the *.dockerbuild build-record artifact out of the workflow's artifacts.
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
+          build-args: SPECTRA_SOURCE_REVISION=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -228,15 +257,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: dist
           pattern: "{binaries-*,sidecar}"
           merge-multiple: true
+      - run: python3 tools/verify_release.py dist "$GITHUB_REF_NAME"
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: 'dist/*'
       - name: List release assets
         run: ls -l dist
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           files: |
             dist/*.tar.gz

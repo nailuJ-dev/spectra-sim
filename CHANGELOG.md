@@ -17,6 +17,9 @@
 - Validate replay envelopes and seed consistency before accepting a match; preserve legacy JSON fields and hash semantics.
 - Add an optional compile-time build context API and validated model metadata registration without changing existing output schemas.
 
+- Pin external CI/release actions to resolved commit SHAs, add macOS/Windows library smoke tests, and record the CI source revision.
+- Verify exact release assets and checksums, request artifact attestations and container SBOM/provenance, and integrate validated metadata registration into scenario reports.
+
 ## 0.5.0
 
 ### Added

@@ -72,3 +72,18 @@ Run the same scenario twice with the same seed and compare the emitted replay ma
 ## Validation boundary
 
 Passing these gates demonstrates software correctness against the implemented analytical models and fixtures. It does not substitute for hardware-in-the-loop or field validation. Claims about real-world accuracy require an independently held-out real dataset or instrumented field campaign.
+
+## Release integrity and provenance
+
+All external actions in the two workflows are pinned to immutable commit SHAs.
+Rust toolchain names are passed explicitly. CI tests the release verifier and
+runs library smoke tests on macOS and Windows. The tag workflow repeats Rust
+correctness checks, verifies the exact four asset/checksum pairs before pushing
+the container and again before publishing the release, and requests GitHub
+artifact provenance attestations for the verified assets. The Docker build
+requests BuildKit SBOM and provenance attestations and passes the source revision
+into the build. The source revision remains a declaration in the binary; the
+signed artifact attestation is separate. Verify public release artifacts using
+`gh attestation verify <asset> --repo nailuJ-dev/spectra-sim` after publication.
+The release workflow still requires a real tagged execution to demonstrate these
+gates. Container SBOMs do not cover standalone JARs or Python packages.

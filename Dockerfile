@@ -2,7 +2,8 @@
 FROM rust:1.85.0-bookworm AS build
 WORKDIR /src
 COPY . .
-RUN cargo build --release --locked
+ARG SPECTRA_SOURCE_REVISION
+RUN SPECTRA_SOURCE_REVISION="$SPECTRA_SOURCE_REVISION" cargo build --release --locked
 
 FROM debian:bookworm-slim
 # Static OCI labels; version/revision/created are added at build time by
