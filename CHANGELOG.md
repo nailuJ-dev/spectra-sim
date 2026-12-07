@@ -2,6 +2,9 @@
 
 ## 0.5.1
 
+### Security
+- Raise the minimum serde_json version to 1.0.157 in the root, Python and fuzz packages; update both lockfiles for RUSTSEC-2026-0649 and RUSTSEC-2026-0650. No advisory exemptions added.
+
 ### Added
 - `spectra-sim space-pass <config.json>`: SGP4 ground-station pass prediction with light-time-corrected azimuth, elevation, range, range rate, one-way Doppler, Doppler rate and light time (transmit epoch solved iteratively in the quasi-inertial TEME frame, Sagnac included; cross-checked against `solve_absolute_one_way_link`), visibility windows, `pass.json`, `elevation.svg` and `doppler.svg`. Library API: `PassConfig`, `compute_pass`, `parse_eop`, `visibility_windows`, `pass_sample_count` (at most 100000 samples). JSON Schemas `schema pass-config` / `schema pass-result` (`schemas/pass_config.schema.json`, `schemas/pass_result.schema.json`). Example: `examples/space/vanguard1_pass.json` with a four-day excerpt of the official IERS EOP 20 C04 series.
 
