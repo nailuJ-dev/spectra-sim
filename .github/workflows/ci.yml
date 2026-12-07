@@ -56,6 +56,27 @@ jobs:
       - run: cargo test --lib --locked
       - run: cargo run --locked -- examples list
 
+  package-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
+      - run: cargo package --locked -p spectra-sim
+      - run: python3 -m unittest discover -s tools/tests -v
+      - run: cargo metadata --locked --format-version 1 > cargo-dependency-inventory.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-qualification
+          path: |
+            target/package/spectra-sim-0.5.1.crate
+            cargo-dependency-inventory.json
+          if-no-files-found: error
+
   numeric-benchmarks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -103,6 +124,8 @@ jobs:
         env:
           VIRTUAL_ENV: ${{ github.workspace }}/.venv-bindings
       - run: .venv-bindings/bin/pytest bindings/python/tests
+      - run: .venv-bindings/bin/maturin build --release --locked -m bindings/python/Cargo.toml --out artifacts/wheels
+      - run: python3 tools/check_wheel.py artifacts/wheels 0.5.1
 
   supply-chain:
     runs-on: ubuntu-latest
@@ -130,19 +153,10 @@ jobs:
           cache: maven
       - run: mvn -q -B -f orekit-sidecar/pom.xml package
 
-  # Advisory until 0.5.0 is tagged. The crate is not published on crates.io, so
-  # there is no registry baseline; compare against the merged 0.4.1 release
-  # commit instead. 0.5.0 is the next release: after v0.5.0 is tagged, move
-  # baseline-rev to that tag and drop continue-on-error. Needs full git
-  # history (so the baseline rev exists) and therefore keeps the default
-  # persisted checkout credentials.
-  # cargo-semver-checks needs a recent rustc (>= 1.93), so this job overrides
-  # the repo's rust-toolchain.toml pin (1.85) with stable via RUSTUP_TOOLCHAIN.
-  # It currently reports the intended 0.5.0 break (ReplayManifest gained
-  # output_schema_version).
+  # Compare against the exact 0.5.0 main baseline before this consolidation.
+  # This is now a blocking API compatibility gate; it does not prove behavioral compatibility.
   semver:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       RUSTUP_TOOLCHAIN: stable
     steps:
@@ -155,7 +169,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2
         with:
-          baseline-rev: 897dfd9
+          baseline-rev: e4112c35bd027c0e2ac3e4c0b64cd0f60592202f
 
   # Measured line coverage of the root crate (cargo llvm-cov --all-features):
   # 78.36% of lines (6704 lines, 1451 missed). Gate = floor(78.36) - 2 = 76;

@@ -25,9 +25,12 @@ cargo build --release --locked
 cargo audit --deny warnings
 cargo deny check
 mvn -q -f orekit-sidecar/pom.xml package
-test -f orekit-sidecar/target/spectra-orekit-sidecar-0.5.0.jar
+test -f orekit-sidecar/target/spectra-orekit-sidecar-0.5.1.jar
 python3 -m py_compile adapters/gazebo/state_snapshot_to_scenario.py adapters/sionna_rt/export_cir.py adapters/sionna_rt/simulate_iq_from_cir.py adapters/5g_lena/trace_to_isac_config.py tools/reference_check.py
 python3 tools/reference_check.py
+python3 -m unittest discover -s tools/tests -v
+cargo build --release --locked --example numeric_benchmark
+python3 tools/numeric_benchmark.py --binary target/release/examples/numeric_benchmark --out artifacts/numeric-benchmark.json
 python3 adapters/gazebo/state_snapshot_to_scenario.py --scenario examples/scenarios/cuas_drone_isac.json --snapshot adapters/gazebo/example_snapshot.json --out /tmp/spectra-gazebo-scenario.json
 python3 adapters/5g_lena/trace_to_isac_config.py --trace adapters/5g_lena/example_nr_trace.csv --out /tmp/spectra-isac-config.json
 if python3 -c "import numpy" >/dev/null 2>&1; then

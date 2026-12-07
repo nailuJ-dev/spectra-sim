@@ -1,5 +1,7 @@
 ## Unreleased
 
+## 0.5.1
+
 ### Added
 - `spectra-sim space-pass <config.json>`: SGP4 ground-station pass prediction with light-time-corrected azimuth, elevation, range, range rate, one-way Doppler, Doppler rate and light time (transmit epoch solved iteratively in the quasi-inertial TEME frame, Sagnac included; cross-checked against `solve_absolute_one_way_link`), visibility windows, `pass.json`, `elevation.svg` and `doppler.svg`. Library API: `PassConfig`, `compute_pass`, `parse_eop`, `visibility_windows`, `pass_sample_count` (at most 100000 samples). JSON Schemas `schema pass-config` / `schema pass-result` (`schemas/pass_config.schema.json`, `schemas/pass_result.schema.json`). Example: `examples/space/vanguard1_pass.json` with a four-day excerpt of the official IERS EOP 20 C04 series.
 
@@ -23,6 +25,8 @@
 - Stream directory provenance hashing, reject ambiguous paths and special files, and bound total bytes, depth and entry count.
 
 - Add a bounded numerical benchmark example and independent Python differential/statistical checker; upload structured benchmark reports in CI.
+
+- Synchronize package versions, make the SemVer check blocking against the 0.5.0 main baseline, and qualify Rust packages and Python wheel metadata in CI.
 
 ## 0.5.0
 

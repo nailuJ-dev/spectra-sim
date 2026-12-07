@@ -33,7 +33,7 @@ Besides the checks above, `.github/workflows/ci.yml` runs:
 | `python-bindings` | `maturin develop --locked -m bindings/python/Cargo.toml` and `pytest bindings/python/tests` |
 | `orekit-sidecar` | `mvn -q -B -f orekit-sidecar/pom.xml package` |
 | `coverage` | `cargo llvm-cov --all-features --fail-under-lines 76` (line-coverage floor of the root crate; raise it when coverage grows) |
-| `semver` | `cargo-semver-checks` against the baseline commit named in the job. Advisory (`continue-on-error`) until 0.5.0 is tagged; afterwards move `baseline-rev` to the tag and make it blocking |
+| `semver` | `cargo-semver-checks` against the baseline commit named in the job. Blocking against the exact 0.5.0 main commit `e4112c35bd027c0e2ac3e4c0b64cd0f60592202f` |
 | `fuzz-smoke` | pull requests, weekly, and manual dispatch: 30 s of each of the 11 `cargo fuzz` targets in `fuzz/` |
 
 Fuzzing explicitly selects `x86_64-unknown-linux-gnu` with the nightly toolchain so AddressSanitizer is not accidentally used with static musl libc. A passing run requires all eleven fuzz jobs to complete; compilation failures do not count as executed campaigns.
@@ -87,3 +87,7 @@ signed artifact attestation is separate. Verify public release artifacts using
 `gh attestation verify <asset> --repo nailuJ-dev/spectra-sim` after publication.
 The release workflow still requires a real tagged execution to demonstrate these
 gates. Container SBOMs do not cover standalone JARs or Python packages.
+
+## Package qualification
+
+CI builds and verifies the Rust source package using `cargo package --locked -p spectra-sim`, builds a local Python wheel and checks its distribution metadata and native-extension presence. These jobs do not publish to registries. The Cargo dependency inventory is an intermediate metadata artifact, not a standardized SBOM. The package checks do not replace the runtime binding tests or signed release verification. All checks must pass on the final source revision before tagging; no release should be inferred from a version bump alone.

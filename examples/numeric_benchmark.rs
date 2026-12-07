@@ -23,7 +23,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let mut rng = DeterministicRng::new(SEED);
-    let golden: Vec<String> = (0..16).map(|_| format!("{:016x}", rng.next_u64())).collect();
+    let golden: Vec<String> = (0..16)
+        .map(|_| format!("{:016x}", rng.next_u64()))
+        .collect();
     let mut rng = DeterministicRng::new(SEED);
     let mut bins = [0_u64; 10];
     let mut sum = 0.0;
