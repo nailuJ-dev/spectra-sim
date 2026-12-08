@@ -176,7 +176,10 @@ impl MonitorState {
         self.history.record(event);
         if self.events.len() == JOURNAL_CAPACITY {
             self.events.pop_front();
-            HistoryCounts::increment(&mut self.history.evicted_events, &mut self.history.saturated);
+            HistoryCounts::increment(
+                &mut self.history.evicted_events,
+                &mut self.history.saturated,
+            );
         }
         self.events.push_back(event);
     }
