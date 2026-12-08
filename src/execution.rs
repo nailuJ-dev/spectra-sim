@@ -132,3 +132,114 @@ impl CancellationToken {
         self.0.load(Ordering::Acquire)
     }
 }
+
+/// State of an application-owned task. Terminal states never transition.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TaskState {
+    #[default]
+    Pending,
+    Running,
+    CancellationRequested,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+impl TaskState {
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
+    }
+}
+
+/// Outcome reported by the caller after the task has stopped and cleaned up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskOutcome {
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum LifecycleError {
+    #[error(transparent)]
+    Admission(#[from] AdmissionError),
+    #[error("cannot {operation} task in state {state:?}")]
+    InvalidTransition {
+        operation: &'static str,
+        state: TaskState,
+    },
+}
+
+/// Single-owner task lifecycle with an optional live resource reservation.
+///
+/// This is a state contract, not a worker, queue or process supervisor.
+/// The caller must report completion only after work and cleanup have stopped.
+/// Dropping the owner releases the reservation but cannot stop external work.
+#[derive(Debug, Default)]
+pub struct TaskLifecycle {
+    state: TaskState,
+    lease: Option<ResourceLease>,
+}
+
+impl TaskLifecycle {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn state(&self) -> TaskState {
+        self.state
+    }
+
+    /// Failed admission leaves the task pending and permits a later retry.
+    pub fn start(
+        &mut self,
+        pool: &ResourcePool,
+        request: ResourceRequest,
+    ) -> Result<(), LifecycleError> {
+        if self.state != TaskState::Pending {
+            return Err(self.invalid("start"));
+        }
+        let lease = pool.try_reserve(request)?;
+        self.lease = Some(lease);
+        self.state = TaskState::Running;
+        Ok(())
+    }
+
+    /// Pending tasks cancel immediately. Running tasks retain their lease
+    /// until the caller explicitly reports a terminal outcome.
+    /// Repeated cancellation of an already requested or cancelled task is safe.
+    pub fn request_cancel(&mut self) -> Result<(), LifecycleError> {
+        self.state = match self.state {
+            TaskState::Pending => TaskState::Cancelled,
+            TaskState::Running => TaskState::CancellationRequested,
+            TaskState::CancellationRequested | TaskState::Cancelled => self.state,
+            _ => return Err(self.invalid("cancel")),
+        };
+        Ok(())
+    }
+
+    /// A requested cancellation may race with real completion. Record the
+    /// actual outcome, not the request. Cancellation without a request fails.
+    pub fn finish(&mut self, outcome: TaskOutcome) -> Result<(), LifecycleError> {
+        let next = match (self.state, outcome) {
+            (TaskState::Running | TaskState::CancellationRequested, TaskOutcome::Succeeded) => {
+                TaskState::Succeeded
+            }
+            (TaskState::Running | TaskState::CancellationRequested, TaskOutcome::Failed) => {
+                TaskState::Failed
+            }
+            (TaskState::CancellationRequested, TaskOutcome::Cancelled) => TaskState::Cancelled,
+            _ => return Err(self.invalid("finish")),
+        };
+        self.lease = None;
+        self.state = next;
+        Ok(())
+    }
+
+    fn invalid(&self, operation: &'static str) -> LifecycleError {
+        LifecycleError::InvalidTransition {
+            operation,
+            state: self.state,
+        }
+    }
+}

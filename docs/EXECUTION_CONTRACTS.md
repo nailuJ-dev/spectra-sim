@@ -26,3 +26,34 @@ Run the contract tests with:
 ```bash
 cargo test --locked --test execution_contracts
 ```
+
+## Task lifecycle (tranche 2)
+
+`TaskLifecycle` is a single-owner state machine that owns the resource lease.
+It is intentionally independent of worker implementation and transport.
+
+| State | Operation | Next state |
+| --- | --- | --- |
+| Pending | start (admitted) | Running |
+| Pending | start (rejected) | Pending |
+| Pending | request_cancel | Cancelled |
+| Running | request_cancel | CancellationRequested |
+| Running | finish(success/failure) | Succeeded/Failed |
+| CancellationRequested | finish(actual outcome) | Succeeded/Failed/Cancelled |
+
+Repeated requests in CancellationRequested or Cancelled are idempotent.
+Other illegal transitions fail without changing state or accounting. A running
+task cannot report Cancelled unless cancellation was requested. Successful
+and failed terminal outcomes remain immutable. A cancellation request never
+releases a running task's lease. Completion releases the lease exactly once.
+
+The caller is responsible for coordinating any external CancellationToken,
+stopping work, and completing cleanup before finish. The lifecycle does not
+automatically link to a token or supervise a worker. Dropping the lifecycle
+releases accounting but does not stop work. Do not drop it while external
+work is still active. No actual OS quotas, scheduler, task registry, or
+simulation integration is added in this tranche.
+
+```bash
+cargo test --locked --test task_lifecycle
+```
