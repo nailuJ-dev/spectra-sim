@@ -122,7 +122,11 @@ fn dropping_owner_releases_its_lease() {
 
 #[test]
 fn terminal_states_are_explicit() {
-    for state in [TaskState::Succeeded, TaskState::Failed, TaskState::Cancelled] {
+    for state in [
+        TaskState::Succeeded,
+        TaskState::Failed,
+        TaskState::Cancelled,
+    ] {
         assert!(state.is_terminal());
     }
     for state in [
