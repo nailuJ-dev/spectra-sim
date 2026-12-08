@@ -17,3 +17,8 @@ Please report vulnerabilities privately to the repository maintainer before publ
 Release workflows pin external actions by commit SHA and verify asset checksums before publication. Artifact attestations and container SBOM/provenance are configured but must be verified on a real release. Run the CLI only with trusted output directories; current file operations are not a sandbox against concurrent hostile filesystem changes.
 
 Directory provenance hashes stream regular files in bounded memory, reject symlinks and special files, and cap depth (64), entries (100,000), and total file bytes (16 GiB). The directory must be trusted and immutable during hashing: this is not protection against all filesystem races or same-size concurrent writes.
+
+The generic artifact I/O API is documented in [ARTIFACT_IO.md](docs/ARTIFACT_IO.md).
+Its bounded reads and no-overwrite publication are for trusted directories;
+it is not a security boundary against hostile concurrent local filesystem
+writers. The CLI preflights regular inputs but retains trusted symlink support.

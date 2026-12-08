@@ -91,3 +91,9 @@ gates. Container SBOMs do not cover standalone JARs or Python packages.
 ## Package qualification
 
 CI builds and verifies the Rust source package using `cargo package --locked -p spectra-sim`, builds a local Python wheel and checks its distribution metadata and native-extension presence. These jobs do not publish to registries. The Cargo dependency inventory is an intermediate metadata artifact, not a standardized SBOM. The package checks do not replace the runtime binding tests or signed release verification. All checks must pass on the final source revision before tagging; no release should be inferred from a version bump alone.
+
+## Finite delivery program
+
+The fixed version and tranche acceptance boundaries are defined in
+[DELIVERY_ROADMAP.md](DELIVERY_ROADMAP.md). A successful build alone does
+not close a release; the required evidence must be observed and recorded.

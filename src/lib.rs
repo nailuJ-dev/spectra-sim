@@ -2,6 +2,7 @@
 #![deny(missing_debug_implementations)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod artifact_io;
 pub mod error;
 pub mod execution;
 pub mod export;
