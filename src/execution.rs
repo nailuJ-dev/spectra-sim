@@ -5,10 +5,14 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use serde::Serialize;
 use thiserror::Error;
 
+pub mod observability;
+
 /// Maximum simultaneous reservations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ResourceLimits {
     pub tasks: usize,
     pub memory_bytes: u64,
@@ -23,7 +27,8 @@ pub struct ResourceRequest {
 }
 
 /// Current aggregate reservations.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ResourceUsage {
     pub tasks: usize,
     pub memory_bytes: u64,
@@ -31,7 +36,9 @@ pub struct ResourceUsage {
 }
 
 /// Rejection reason, without changing the pool's reservations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum AdmissionError {
     #[error("active task reservation limit reached")]
     Tasks,
@@ -134,7 +141,9 @@ impl CancellationToken {
 }
 
 /// State of an application-owned task. Terminal states never transition.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum TaskState {
     #[default]
     Pending,

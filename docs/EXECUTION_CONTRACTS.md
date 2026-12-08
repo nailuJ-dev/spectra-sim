@@ -57,3 +57,47 @@ simulation integration is added in this tranche.
 ```bash
 cargo test --locked --test task_lifecycle
 ```
+
+## Execution observability (tranche 3)
+
+The opt-in `execution::observability::ExecutionMonitor` owns a private
+resource pool and a shared ledger. Create tasks through `create_task`,
+then call `start`, `request_cancel` and `finish` on each non-cloneable
+`ObservedTask`. The original lifecycle and pool interfaces remain available.
+
+A report is a versioned, serializable output DTO (schema version 1).
+The optional `schema` feature supplies a Schemars JSON Schema for the
+report and its nested types. No report ingestion or trust validation is
+provided. Identifiers are monitor-local, start at 1, and are not reused;
+creation fails on exhaustion. All counters and the declared pool usage
+are captured under one monitor lock. No caller callbacks run under it.
+
+Live state counts include retained terminal handles. The sum of running
+and cancellation-requested handles equals the reserved task count.
+Created tasks equal live handles plus dropped handles. Admission refusals
+are counted by the first failing dimension (tasks, memory, disk), even
+when a task later retries successfully. Invalid transitions are logged
+without changing state or reservations. Repeated cancellation requests
+are journaled but do not increment terminal outcomes. Dropping a
+nonterminal handle counts as abandonment, not as completion; a pending
+cancellation counts as a terminal cancellation without admission.
+Lifetime counters saturate and disclose saturation. Each task handle
+still requires caller-side cleanup before completion or drop.
+
+The bounded in-memory journal retains the most recent 128 events in
+monitor-lock order. Evictions are counted; this is not a durable audit
+log. No timestamps, caller labels, arbitrary error text, external
+callbacks or physical-model data are recorded. Snapshot allocation is
+bounded by journal capacity, not cumulative task count. The monitor
+uses a mutex and is not lock-free.
+
+Declared limits and reservations are distinct from measured OS usage.
+The report explicitly sets measurement_status to not_collected; no
+CPU, RSS, disk measurements, OS quotas or process supervision are
+implemented. Existing raw pools, lifecycles, CLI and simulation flows
+are unchanged and not automatically monitored.
+
+```bash
+cargo test --locked --test execution_observability
+cargo test --locked --no-default-features --test execution_observability
+```
