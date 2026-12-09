@@ -252,7 +252,7 @@ jobs:
           labels: |
             org.opencontainers.image.licenses=Apache-2.0 OR MIT
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
           # Keep the *.dockerbuild build-record artifact out of the workflow's artifacts.
           DOCKER_BUILD_RECORD_UPLOAD: false
