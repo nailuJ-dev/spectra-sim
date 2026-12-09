@@ -234,7 +234,8 @@ fn contention_rejects_then_recovers_without_leaking_capacity() {
             )))
         ));
         assert_eq!(snapshot.declared_reservations.tasks, 1);
-        other.execute(&monitor, &store, &CancellationToken::default(), copy)
+        other
+            .execute(&monitor, &store, &CancellationToken::default(), copy)
             .unwrap();
     });
     let report = monitor.snapshot();
