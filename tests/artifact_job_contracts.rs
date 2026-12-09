@@ -198,3 +198,93 @@ fn zero_length_payload_is_valid() {
     assert!(store.read("output", 0).unwrap().is_empty());
     assert_eq!(monitor.snapshot().history.succeeded, 1);
 }
+
+#[test]
+fn contention_rejects_then_recovers_without_leaking_capacity() {
+    let fixture = Fixture::new();
+    let store = fixture.store();
+    let monitor = monitor(13);
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let worker_monitor = &monitor;
+        let worker_store = &store;
+        let worker = scope.spawn(move || {
+            job().execute(
+                worker_monitor,
+                worker_store,
+                &CancellationToken::default(),
+                |input, output, token| {
+                    ready_tx.send(()).unwrap();
+                    done_rx.recv().unwrap();
+                    copy(input, output, token)
+                },
+            )
+        });
+        ready_rx.recv().unwrap();
+        let other = ArtifactJob::new("input", "retry", 6, 6).unwrap();
+        let rejected = other.execute(&monitor, &store, &CancellationToken::default(), copy);
+        let snapshot = monitor.snapshot();
+        done_tx.send(()).unwrap();
+        worker.join().unwrap().unwrap();
+        assert!(matches!(
+            rejected,
+            Err(ArtifactJobError::Lifecycle(LifecycleError::Admission(
+                AdmissionError::Tasks
+            )))
+        ));
+        assert_eq!(snapshot.declared_reservations.tasks, 1);
+        other.execute(&monitor, &store, &CancellationToken::default(), copy)
+            .unwrap();
+    });
+    let report = monitor.snapshot();
+    assert_eq!(report.history.refused_tasks, 1);
+    assert_eq!(report.history.succeeded, 2);
+    assert_eq!(report.declared_reservations.tasks, 0);
+    assert_eq!(store.read("retry", 6).unwrap(), b"sample");
+}
+
+#[cfg(panic = "unwind")]
+#[test]
+fn unwind_releases_reservation_and_allows_next_job() {
+    let fixture = Fixture::new();
+    let store = fixture.store();
+    let monitor = monitor(13);
+    let token = CancellationToken::default();
+    let result = std::panic::catch_unwind(|| {
+        let _ = job().execute(&monitor, &store, &token, |_, _, _| {
+            panic!("injected callback panic")
+        });
+    });
+    assert!(result.is_err());
+    let report = monitor.snapshot();
+    assert_eq!(report.history.abandoned, 1);
+    assert_eq!(report.declared_reservations.tasks, 0);
+    assert!(!fixture.0.join("output").exists());
+    job().execute(&monitor, &store, &token, copy).unwrap();
+    assert_eq!(monitor.snapshot().history.succeeded, 1);
+}
+
+#[test]
+fn repeated_failures_and_recovery_keep_journal_bounded() {
+    let fixture = Fixture::new();
+    let store = fixture.store();
+    let monitor = monitor(13);
+    let token = CancellationToken::default();
+    for _ in 0..256 {
+        let result = job().execute(&monitor, &store, &token, |_, _, _| {
+            Err(SimError::InvalidArgument("injected failure".into()))
+        });
+        assert!(matches!(result, Err(ArtifactJobError::Transform(_))));
+    }
+    let report = monitor.snapshot();
+    assert_eq!(report.history.failed, 256);
+    assert_eq!(report.declared_reservations.tasks, 0);
+    assert_eq!(report.declared_reservations.memory_bytes, 0);
+    assert_eq!(report.declared_reservations.disk_bytes, 0);
+    assert_eq!(report.recent_events.len(), 128);
+    assert_eq!(report.history.evicted_events, 896);
+    assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 1);
+    job().execute(&monitor, &store, &token, copy).unwrap();
+    assert_eq!(monitor.snapshot().history.succeeded, 1);
+}

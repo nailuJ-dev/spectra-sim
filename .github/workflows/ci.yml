@@ -98,6 +98,13 @@ jobs:
       - run: python3 -m unittest discover -s tools/tests -v
       - run: cargo build --release --locked --example numeric_benchmark
       - run: python3 tools/numeric_benchmark.py --binary target/release/examples/numeric_benchmark --out artifacts/numeric-benchmark.json
+      - run: cargo build --release --locked --example artifact_benchmark
+      - run: python3 tools/artifact_benchmark.py --binary target/release/examples/artifact_benchmark --out artifacts/artifact-benchmark.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: artifact-benchmark
+          path: artifacts/artifact-benchmark.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

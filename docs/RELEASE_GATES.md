@@ -97,3 +97,8 @@ CI builds and verifies the Rust source package using `cargo package --locked -p 
 The fixed version and tranche acceptance boundaries are defined in
 [DELIVERY_ROADMAP.md](DELIVERY_ROADMAP.md). A successful build alone does
 not close a release; the required evidence must be observed and recorded.
+
+## Generic execution resilience
+
+The numeric-benchmarks job also runs the fixed artifact pipeline benchmark
+and uploads its measured JSON report. See [EXECUTION_BENCHMARK.md](EXECUTION_BENCHMARK.md).
