@@ -7,6 +7,8 @@ use serde::Serialize;
 use crate::provenance::BuildProvenance;
 use crate::{Result, SimError};
 
+pub mod domain;
+
 pub const MAX_REFERENCE_CASES: usize = 256;
 pub const REPORT_SCHEMA_VERSION: u32 = 1;
 const MAX_TEXT_BYTES: usize = 1024;
