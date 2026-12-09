@@ -93,7 +93,7 @@ jobs:
           docker run --rm --network none spectra-sim:qualification examples list
       - run: python3 -m unittest discover -s tools/tests -v
       - run: cargo metadata --locked --format-version 1 > cargo-dependency-inventory.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-qualification
           path: |
@@ -121,18 +121,18 @@ jobs:
           mkdir -p artifacts
           cargo run --release --locked --example scientific_validation > artifacts/scientific-validation.json
           python3 tools/scientific_validation_check.py artifacts/scientific-validation.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: scientific-validation
           path: artifacts/scientific-validation.json
           if-no-files-found: warn
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: artifact-benchmark
           path: artifacts/artifact-benchmark.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: numeric-benchmark
@@ -245,7 +245,7 @@ jobs:
         with:
           tool: cargo-llvm-cov
       - run: cargo llvm-cov --all-features --fail-under-lines 76 --lcov --output-path lcov.info
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: lcov
@@ -282,7 +282,7 @@ jobs:
       # target from the cargo-fuzz executable (which may itself use musl).
       - run: rustup target add --toolchain nightly x86_64-unknown-linux-gnu
       - run: cargo +nightly fuzz run ${{ matrix.target }} --target x86_64-unknown-linux-gnu -- -max_total_time=30 -timeout=10 -rss_limit_mb=2048 -max_len=65536
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: fuzz-artifacts-${{ matrix.target }}
