@@ -58,7 +58,9 @@ fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
     let root = Path::new(&root);
     let store = ArtifactDirectory::open(root)?;
-    store.publish_new("input.bin", &vec![0x5a; PAYLOAD], PAYLOAD)?;
+    let input = vec![0x5a; PAYLOAD];
+    store.publish_new("input.bin", &input, PAYLOAD)?;
+    drop(input);
     let monitor = ExecutionMonitor::new(ResourceLimits {
         tasks: workers,
         memory_bytes: (workers * (2 * PAYLOAD + 1)) as u64,
