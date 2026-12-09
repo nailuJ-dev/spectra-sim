@@ -110,11 +110,9 @@ impl ArtifactJob {
             .map_err(ArtifactJobError::Input)?;
         check_cancel(token)?;
         let mut output = Vec::new();
-        output
-            .try_reserve_exact(self.output_max)
-            .map_err(|error| {
-                ArtifactJobError::Transform(SimError::Io(std::io::Error::other(error)))
-            })?;
+        output.try_reserve_exact(self.output_max).map_err(|error| {
+            ArtifactJobError::Transform(SimError::Io(std::io::Error::other(error)))
+        })?;
         output.resize(self.output_max, 0);
         let length = transform(&input, &mut output, token).map_err(ArtifactJobError::Transform)?;
         if length > output.len() {
