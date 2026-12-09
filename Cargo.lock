@@ -503,7 +503,7 @@ checksum = "d30f9231a5523c34c7607376fd3ab7bf1fd8ea03d68893a335fd63decc0e05f6"
 
 [[package]]
 name = "spectra-sim"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "clap",
  "quick-xml",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-sim-python"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "numpy",
  "pyo3",

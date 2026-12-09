@@ -102,3 +102,13 @@ not close a release; the required evidence must be observed and recorded.
 
 The numeric-benchmarks job also runs the fixed artifact pipeline benchmark
 and uploads its measured JSON report. See [EXECUTION_BENCHMARK.md](EXECUTION_BENCHMARK.md).
+
+## Distribution smoke checks (0.6.0)
+
+Before tagging, CI installs the verified Rust source package in a fresh root,
+installs the built wheel in a separate Python environment, starts the shaded
+JAR against an empty local data directory for its health protocol, and builds
+and runs a local container with networking disabled. The tag workflow also
+extracts and executes each packaged CLI binary and tests the packaged JAR.
+These are distribution and startup checks, not scientific validation or
+registry publication. Do not tag until the complete pre-tag CI succeeds.

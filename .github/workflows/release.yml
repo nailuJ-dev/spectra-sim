@@ -122,6 +122,10 @@ jobs:
           mkdir -p dist "stage/${ASSET}"
           cp "target/release/${BIN}" LICENSE LICENSE-APACHE LICENSE-MIT README.md "stage/${ASSET}/"
           tar -C stage -czf "dist/${ASSET}.tar.gz" "${ASSET}"
+          mkdir -p smoke
+          tar -xzf "dist/${ASSET}.tar.gz" -C smoke
+          test "$(smoke/${ASSET}/${BIN} --version)" = "spectra-sim ${GITHUB_REF_NAME#v}"
+          "smoke/${ASSET}/${BIN}" examples list
           cd dist
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "${ASSET}.tar.gz" > "${ASSET}.tar.gz.sha256"
@@ -141,6 +145,12 @@ jobs:
           Copy-Item -Path (Join-Path 'target/release' $env:BIN), 'LICENSE', 'LICENSE-APACHE', 'LICENSE-MIT', 'README.md' -Destination $stage
           $zip = Join-Path 'dist' "$($env:ASSET).zip"
           Compress-Archive -Path $stage -DestinationPath $zip -Force
+          Expand-Archive -Path $zip -DestinationPath 'smoke'
+          $binary = Join-Path (Join-Path 'smoke' $env:ASSET) $env:BIN
+          $version = & $binary --version
+          if ($LASTEXITCODE -ne 0 -or $version -ne "spectra-sim $($env:GITHUB_REF_NAME.Substring(1))") { throw 'Packaged version mismatch' }
+          & $binary examples list
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI smoke failed' }
           $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
           $line = "$hash  $($env:ASSET).zip`n"
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) "$zip.sha256"), $line, (New-Object System.Text.UTF8Encoding($false)))
@@ -176,6 +186,9 @@ jobs:
           fi
           mkdir -p dist
           cp "${jars[0]}" dist/
+          data="$(mktemp -d)"
+          printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar "dist/$(basename "${jars[0]}")" > "$data/health.json"
+          python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["ok"] and r["dataConfigured"]' "$data/health.json"
           cd dist
           jar_name="$(basename "${jars[0]}")"
           sha256sum "${jar_name}" > "${jar_name}.sha256"

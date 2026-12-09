@@ -1,8 +1,28 @@
 ## Unreleased
 
+## 0.6.0
+
+### Added
+- Generic execution resource reservations, cooperative cancellation and explicit lifecycle contracts.
+- Bounded execution monitor with versioned JSON diagnostics and a 128-event journal.
+- Bounded regular-file reads and portable no-overwrite artifact publication in trusted directories.
+- Synchronous generic artifact job integration, executable SDK example and contract tests.
+- Concurrent artifact benchmark with measured throughput, latency, peak RSS and invariant checks.
+- Clean source-package installation, wheel installation, JAR protocol and local container smoke gates.
+
+### Fixed
+- Reject stable special files before the CLI opens input files.
+- Close temporary output handles before propagating write failures.
+
+### Compatibility and limits
+- Existing physical models and legacy replay output schemas are unchanged.
+- Reservations represent declared logical payloads, not OS quotas. Trusted directories and cooperative callbacks remain required.
+- The release workflow must pass on the final tag before distribution is considered published.
+
 ## 0.5.1
 
 ### Security
+- Replace the yanked Serde 1.0.229 family with 1.0.230 in both lockfiles; no new advisory exemption.
 - Raise the minimum serde_json version to 1.0.157 in the root, Python and fuzz packages; update both lockfiles for RUSTSEC-2026-0649 and RUSTSEC-2026-0650. No advisory exemptions added.
 
 ### Added

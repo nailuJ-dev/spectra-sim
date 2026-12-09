@@ -84,6 +84,10 @@ spectra-sim space-pass examples/space/vanguard1_pass.json --out out/pass
 
 The config names the TLE, the ground station (WGS-84 latitude, longitude, height, elevation mask), `start_utc`, `duration_s`, `step_s` (at most 100000 samples), `carrier_frequency_hz` and an EOP file (`finals2000a` or `c04_20u24`, path relative to the config); `spectra-sim schema pass-config` and `schema pass-result` print the JSON Schemas of the config and of `pass.json`. The observables are **light-time corrected**: the transmit epoch is solved iteratively and the geometry is evaluated in the quasi-inertial TEME frame, so the Earth's rotation during the signal flight (Sagnac) is included; the result agrees with the library's generic `solve_absolute_one_way_link` (GCRF ephemerides) to under 1 m in range and 0.05 Hz in Doppler on the example. Nothing is downloaded: the example ships a four-day excerpt of the official IERS EOP 20 C04 series (`examples/space/eop_c04_2000-06.txt`, with its source); for other dates point `eop.path` at the full IERS `eopc04` or `finals2000A` file.
 
+## What's new in 0.6.0
+
+Generic execution contracts, bounded artifact I/O, a monitored synchronous SDK pipeline and concurrent performance qualification. See [SDK integration](docs/SDK_INTEGRATION.md), [artifact I/O](docs/ARTIFACT_IO.md) and [execution benchmarks](docs/EXECUTION_BENCHMARK.md). These APIs are for trusted application directories and cooperative callbacks; declared reservations are not OS quotas. Release availability is determined by the actual successful tag workflow.
+
 ## What's new in 0.5.1
 
 Consolidation of numerical robustness, replay envelope validation, build provenance, release integrity, parser fuzzing and general numerical benchmarks. Package versions are synchronized; the release candidate is not a published release until the release workflow succeeds. See [`CHANGELOG.md`](CHANGELOG.md) for behavioral changes and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md) for qualification.
