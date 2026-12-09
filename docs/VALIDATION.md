@@ -52,3 +52,38 @@ Timing and memory are diagnostic only; shared runners do not support reliable
 absolute performance regression gates. Cross-platform measurements should
 be collected on comparable hardware and compiler configurations. No change
 to the simulator's physical models, replay format or RNG algorithm is made.
+
+## Scientific validation engine (0.7 development)
+
+The additive `scientific_validation` module provides a bounded reference
+registry (256 scalar cases, IDs up to 96 ASCII bytes, metadata fields up to
+1024 bytes), validated reference definitions, explicit units and assumptions,
+and versioned JSON reports with build context. It does not replace the
+existing model maturity ledger. Reference type and provenance are declared
+by the caller, not authenticated by the registry.
+
+For finite expected and observed values, the inclusive acceptance threshold
+is max(absolute tolerance, relative tolerance * abs(expected)). Relative
+tolerance must be in [0, 1]; absolute tolerance is finite and nonnegative.
+Missing or non-finite observations and unrepresentable absolute errors never
+pass. Non-finite values/errors are encoded as null with an explicit status.
+Empty registries, unknown IDs, duplicates and conflicting definitions fail
+closed; reports are sorted by reference ID. Observations must already use
+the reference unit; no unit conversion or uncertainty inference is performed.
+
+```bash
+mkdir -p artifacts
+cargo run --release --locked --example scientific_validation > artifacts/scientific-validation.json
+python3 tools/scientific_validation_check.py artifacts/scientific-validation.json
+cargo test --locked --test scientific_validation_contracts
+```
+
+The example verifies six scalar observables of an ideal lossless homogeneous
+dielectric (relative permittivity 4, permeability 1, 1 MHz, zero conductivity
+and dielectric loss). The Python standard-library checker independently
+reproduces the dimensionless ratios using Decimal square root and checks
+the zero-loss identities, exact case set, fixed tolerances, reported values
+and verdicts. This is analytical verification of the existing numerical
+implementation, not a laboratory measurement or validation outside the
+declared assumptions. The CI job uploads the machine-readable report;
+a passing result is evidence only for the actual tested revision.

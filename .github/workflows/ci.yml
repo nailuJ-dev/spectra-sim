@@ -33,6 +33,7 @@ jobs:
       - run: cargo test --all-targets --all-features
       - run: cargo test --locked --no-default-features --test artifact_io_contracts
       - run: cargo test --locked --no-default-features --test artifact_job_contracts
+      - run: cargo test --locked --no-default-features --test scientific_validation_contracts
       - run: |
           mkdir -p artifacts/sdk-example
           cargo run --locked --example artifact_pipeline -- artifacts/sdk-example
@@ -62,6 +63,7 @@ jobs:
       - run: cargo test --lib --locked
       - run: cargo test --locked --test artifact_io_contracts
       - run: cargo test --locked --test artifact_job_contracts
+      - run: cargo test --locked --test scientific_validation_contracts
       - run: cargo run --locked -- examples list
 
   package-qualification:
@@ -114,6 +116,17 @@ jobs:
       - run: python3 tools/numeric_benchmark.py --binary target/release/examples/numeric_benchmark --out artifacts/numeric-benchmark.json
       - run: cargo build --release --locked --example artifact_benchmark
       - run: python3 tools/artifact_benchmark.py --binary target/release/examples/artifact_benchmark --out artifacts/artifact-benchmark.json
+      - name: Independent analytical reference verification
+        run: |
+          mkdir -p artifacts
+          cargo run --release --locked --example scientific_validation > artifacts/scientific-validation.json
+          python3 tools/scientific_validation_check.py artifacts/scientific-validation.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: scientific-validation
+          path: artifacts/scientific-validation.json
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: artifact-benchmark
