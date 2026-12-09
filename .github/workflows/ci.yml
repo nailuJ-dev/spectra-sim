@@ -34,6 +34,7 @@ jobs:
       - run: cargo test --locked --no-default-features --test artifact_io_contracts
       - run: cargo test --locked --no-default-features --test artifact_job_contracts
       - run: cargo test --locked --no-default-features --test scientific_validation_contracts
+      - run: cargo test --locked --no-default-features --test scientific_domain_contracts
       - run: |
           mkdir -p artifacts/sdk-example
           cargo run --locked --example artifact_pipeline -- artifacts/sdk-example
@@ -64,6 +65,7 @@ jobs:
       - run: cargo test --locked --test artifact_io_contracts
       - run: cargo test --locked --test artifact_job_contracts
       - run: cargo test --locked --test scientific_validation_contracts
+      - run: cargo test --locked --test scientific_domain_contracts
       - run: cargo run --locked -- examples list
 
   package-qualification:
@@ -121,11 +123,15 @@ jobs:
           mkdir -p artifacts
           cargo run --release --locked --example scientific_validation > artifacts/scientific-validation.json
           python3 tools/scientific_validation_check.py artifacts/scientific-validation.json
+          cargo run --release --locked --example scientific_domain > artifacts/scientific-domain.json
+          python3 tools/scientific_domain_check.py artifacts/scientific-domain.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: scientific-validation
-          path: artifacts/scientific-validation.json
+          path: |
+            artifacts/scientific-validation.json
+            artifacts/scientific-domain.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

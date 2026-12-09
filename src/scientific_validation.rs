@@ -7,6 +7,8 @@ use serde::Serialize;
 use crate::provenance::BuildProvenance;
 use crate::{Result, SimError};
 
+pub mod domain;
+
 pub const MAX_REFERENCE_CASES: usize = 256;
 pub const REPORT_SCHEMA_VERSION: u32 = 1;
 const MAX_TEXT_BYTES: usize = 1024;
@@ -67,9 +69,7 @@ fn invalid(message: &str) -> SimError {
 }
 
 fn valid_text(value: &str) -> bool {
-    value.len() <= MAX_TEXT_BYTES
-        && !value.trim().is_empty()
-        && !value.contains(char::is_control)
+    value.len() <= MAX_TEXT_BYTES && !value.trim().is_empty() && !value.contains(char::is_control)
 }
 
 impl ReferenceCase {
@@ -77,9 +77,10 @@ impl ReferenceCase {
         if self.id.is_empty()
             || self.id.len() > MAX_ID_BYTES
             || !self.id.as_bytes()[0].is_ascii_alphanumeric()
-            || !self.id.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-            })
+            || !self
+                .id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
             || ![&self.unit, &self.source, &self.assumptions]
                 .iter()
                 .all(|value| valid_text(value))
@@ -193,7 +194,9 @@ impl ReferenceRegistry {
         Ok(ScientificValidationReport {
             schema_version: REPORT_SCHEMA_VERSION,
             build: BuildProvenance::current(),
-            passed: results.iter().all(|result| result.status == CheckStatus::Pass),
+            passed: results
+                .iter()
+                .all(|result| result.status == CheckStatus::Pass),
             results,
         })
     }

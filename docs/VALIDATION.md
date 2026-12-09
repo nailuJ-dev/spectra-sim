@@ -87,3 +87,38 @@ and verdicts. This is analytical verification of the existing numerical
 implementation, not a laboratory measurement or validation outside the
 declared assumptions. The CI job uploads the machine-readable report;
 a passing result is evidence only for the actual tested revision.
+
+## Scoped applicability and published SI reference
+
+`scientific_validation::domain::ScopedReferenceRegistry` adds a common
+campaign domain with up to eight named scalar axes. All bounds are finite
+and inclusive; point domains are permitted. Observation and condition units
+must match exactly. Unknown and duplicate identifiers, invalid definitions
+and unit mismatches reject evaluation. Missing, non-finite and out-of-range
+conditions produce explicit non-passing statuses, even when every numerical
+comparison passes. The nested numerical result is diagnostic only; consumers
+must use the top-level `passed` verdict. This additive contract leaves the
+original numerical report unchanged.
+
+The new example checks the phase velocity computed by the existing ideal
+vacuum material model at 1 MHz against the exact SI defining constant
+299792458 m/s (BIPM: https://www.bipm.org/en/si-base-units/metre;
+NIST: https://physics.nist.gov/cuu/Constants/Value/c.html).
+The 0.001 m/s absolute tolerance is a software acceptance threshold for
+rounded material constants and floating-point arithmetic, not measurement
+uncertainty. The fixed 1 MHz point is a test domain, not a claim about
+the entire model validity range. No physical model equations are changed.
+
+```bash
+mkdir -p artifacts
+cargo run --release --locked --example scientific_domain > artifacts/scientific-domain.json
+python3 tools/scientific_domain_check.py artifacts/scientific-domain.json
+cargo test --locked --test scientific_domain_contracts
+```
+
+The Python checker independently checks the published constant, exact
+domain, units, source, assumptions, thresholds and verdict. Tests cover
+positive and negative conditions, malformed evidence and unit mismatch.
+The registry verifies declared conditions, not their physical truth or
+provenance; coupled constraints, uncertainty budgets and laboratory
+validation are not implied. No runtime network access is required.
