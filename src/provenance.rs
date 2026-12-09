@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Informational build metadata, not a signed build attestation.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BuildProvenance {

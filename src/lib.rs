@@ -22,6 +22,7 @@ pub mod rf;
 pub mod rng;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod scientific_validation;
 pub mod simulator;
 pub mod space;
 pub mod validity;
