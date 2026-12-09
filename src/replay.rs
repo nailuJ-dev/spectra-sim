@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{run_cuas, run_sigint, Result, Scenario};
+use crate::{run_cuas, run_sigint, Result, Scenario, SimError};
 
 /// Version of the serialized output contract that `output_sha256` covers.
 pub const OUTPUT_SCHEMA_VERSION: &str = "spectra-sim-output-v1";
@@ -23,6 +23,40 @@ pub struct ReplayManifest {
     pub output_schema_version: String,
 }
 
+impl ReplayManifest {
+    /// Validate the envelope without running a simulation.
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != "spectra-sim-replay-v1" {
+            return Err(SimError::InvalidArgument(
+                "unsupported replay manifest schema_version".into(),
+            ));
+        }
+        for (name, value) in [
+            ("scenario_sha256", &self.scenario_sha256),
+            ("output_sha256", &self.output_sha256),
+        ] {
+            if value.len() != 64
+                || !value
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            {
+                return Err(SimError::InvalidArgument(format!(
+                    "replay manifest {name} must be a lowercase SHA-256 digest"
+                )));
+            }
+        }
+        for value in [&self.simulator_version, &self.output_schema_version] {
+            if value.trim().is_empty() || value.len() > 256 || value.contains(char::is_control) {
+                return Err(SimError::InvalidArgument(
+                    "invalid replay manifest version identifier".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Hash the crate's serialized JSON representation, not RFC 8785 canonical JSON.
 pub fn canonical_sha256<T: Serialize>(value: &T) -> Result<String> {
     let bytes = serde_json::to_vec(value)?;
     let digest = Sha256::digest(bytes);
@@ -74,7 +108,7 @@ pub enum ReplayVerdict {
 
 /// Re-runs `scenario` and compares the result against `manifest`.
 ///
-/// Checks the scenario hash first, then re-runs and compares the output hash.
+/// Validates the envelope, checks the scenario hash and seed, then re-runs.
 /// A differing output is reported as `VersionMismatch` when the manifest was
 /// produced by a different simulator version, as `SchemaMismatch` when it
 /// was produced under a different output schema (including legacy manifests
@@ -85,12 +119,18 @@ pub fn verify_replay(
     manifest: &ReplayManifest,
     kind: RunKind,
 ) -> Result<ReplayVerdict> {
+    manifest.validate()?;
     let scenario_hash = canonical_sha256(scenario)?;
     if scenario_hash != manifest.scenario_sha256 {
         return Ok(ReplayVerdict::ScenarioMismatch {
             expected: manifest.scenario_sha256.clone(),
             actual: scenario_hash,
         });
+    }
+    if manifest.seed != scenario.seed {
+        return Err(SimError::InvalidArgument(
+            "replay manifest seed does not match the scenario".into(),
+        ));
     }
     let fresh = match kind {
         RunKind::Sigint => run_sigint(scenario)?.manifest,

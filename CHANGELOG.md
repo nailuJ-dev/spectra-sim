@@ -1,10 +1,55 @@
 ## Unreleased
 
+## 0.6.0
+
+### Added
+- Generic execution resource reservations, cooperative cancellation and explicit lifecycle contracts.
+- Bounded execution monitor with versioned JSON diagnostics and a 128-event journal.
+- Bounded regular-file reads and portable no-overwrite artifact publication in trusted directories.
+- Synchronous generic artifact job integration, executable SDK example and contract tests.
+- Concurrent artifact benchmark with measured throughput, latency, peak RSS and invariant checks.
+- Clean source-package installation, wheel installation, JAR protocol and local container smoke gates.
+
+### Fixed
+- Reject stable special files before the CLI opens input files.
+- Close temporary output handles before propagating write failures.
+
+### Compatibility and limits
+- Existing physical models and legacy replay output schemas are unchanged.
+- Reservations represent declared logical payloads, not OS quotas. Trusted directories and cooperative callbacks remain required.
+- The release workflow must pass on the final tag before distribution is considered published.
+
+## 0.5.1
+
+### Security
+- Replace the yanked Serde 1.0.229 family with 1.0.230 in both lockfiles; no new advisory exemption.
+- Raise the minimum serde_json version to 1.0.157 in the root, Python and fuzz packages; update both lockfiles for RUSTSEC-2026-0649 and RUSTSEC-2026-0650. No advisory exemptions added.
+
 ### Added
 - `spectra-sim space-pass <config.json>`: SGP4 ground-station pass prediction with light-time-corrected azimuth, elevation, range, range rate, one-way Doppler, Doppler rate and light time (transmit epoch solved iteratively in the quasi-inertial TEME frame, Sagnac included; cross-checked against `solve_absolute_one_way_link`), visibility windows, `pass.json`, `elevation.svg` and `doppler.svg`. Library API: `PassConfig`, `compute_pass`, `parse_eop`, `visibility_windows`, `pass_sample_count` (at most 100000 samples). JSON Schemas `schema pass-config` / `schema pass-result` (`schemas/pass_config.schema.json`, `schemas/pass_result.schema.json`). Example: `examples/space/vanguard1_pass.json` with a four-day excerpt of the official IERS EOP 20 C04 series.
 
 ### Changed
 - The validity report now catalogues every model a scenario's jobs exercise: waveform synthesis, kTB noise, receiver impairments, antenna patterns, monostatic radar equation, constant RCS, array angle resolution, micro-Doppler index (experimental, so C-UAS runs with rotor targets report `EXPERIMENTAL`) and OFDM ISAC relations. The `scope` warning text changed accordingly.
+
+### Fixed
+- Configure Dependabot at the root Cargo workspace instead of independently updating `bindings/python`.
+- Select the GNU target explicitly for sanitizer-backed fuzzing; run parser smoke campaigns on pull requests and manual dispatch as well as the weekly schedule.
+- Validate water state at the public API boundary and reject non-finite or non-physical computed material properties; nominal model equations are unchanged.
+
+- Stabilize the complex square root for finite inputs across scales and preserve small imaginary components; reject invalid vector normalization and unrepresentable derived material observables.
+- Revalidate public layer and stack fields, frequency and incidence even when no propagation distance is requested.
+
+- Validate replay envelopes and seed consistency before accepting a match; preserve legacy JSON fields and hash semantics.
+- Add an optional compile-time build context API and validated model metadata registration without changing existing output schemas.
+
+- Pin external CI/release actions to resolved commit SHAs, add macOS/Windows library smoke tests, and record the CI source revision.
+- Verify exact release assets and checksums, request artifact attestations and container SBOM/provenance, and integrate validated metadata registration into scenario reports.
+
+- Stream directory provenance hashing, reject ambiguous paths and special files, and bound total bytes, depth and entry count.
+
+- Add a bounded numerical benchmark example and independent Python differential/statistical checker; upload structured benchmark reports in CI.
+
+- Synchronize package versions, make the SemVer check blocking against the 0.5.0 main baseline, and qualify Rust packages and Python wheel metadata in CI.
 
 ## 0.5.0
 

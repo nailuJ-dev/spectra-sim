@@ -78,7 +78,11 @@ impl Vec3 {
     }
 
     pub fn normalized(self) -> Result<Self> {
+        self.validate()?;
         let norm = self.norm();
+        if !norm.is_finite() {
+            return Err(SimError::NonFinite);
+        }
         if norm <= 1e-12 {
             return Err(SimError::InvalidArgument(
                 "cannot normalize a near-zero vector".into(),
@@ -126,11 +130,26 @@ impl Complex64 {
         Self::new(self.re, -self.im)
     }
 
+    /// Principal square root for finite inputs. Non-finite inputs return NaNs.
+    /// Scaling avoids overflow and the smaller component is recovered without
+    /// subtracting nearly equal floating-point numbers.
     pub fn sqrt(self) -> Self {
-        let magnitude = self.abs();
-        let re = ((magnitude + self.re) * 0.5).max(0.0).sqrt();
-        let im_mag = ((magnitude - self.re) * 0.5).max(0.0).sqrt();
-        Self::new(re, if self.im < 0.0 { -im_mag } else { im_mag })
+        if !self.re.is_finite() || !self.im.is_finite() {
+            return Self::new(f64::NAN, f64::NAN);
+        }
+        let scale = self.re.abs().max(self.im.abs());
+        if scale == 0.0 {
+            return Self::ZERO;
+        }
+        let x = self.re / scale;
+        let y = self.im / scale;
+        let dominant = ((x.hypot(y) + x.abs()) * 0.5).sqrt() * scale.sqrt();
+        if self.re >= 0.0 {
+            Self::new(dominant, self.im / (2.0 * dominant))
+        } else {
+            let imaginary = if self.im < 0.0 { -dominant } else { dominant };
+            Self::new(self.im.abs() / (2.0 * dominant), imaginary)
+        }
     }
 
     pub fn exp(self) -> Self {

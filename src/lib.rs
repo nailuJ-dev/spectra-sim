@@ -2,7 +2,9 @@
 #![deny(missing_debug_implementations)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod artifact_io;
 pub mod error;
+pub mod execution;
 pub mod export;
 pub mod formats;
 pub mod interfaces;
@@ -11,6 +13,7 @@ pub mod layers;
 pub mod materials;
 pub mod math;
 pub mod physics;
+pub mod provenance;
 pub mod radar;
 pub mod randomization;
 pub mod replay;

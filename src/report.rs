@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use crate::validity::{
-    ModelMaturity, PhysicsQuality, ValidityIssue, ValidityLedger, ValiditySeverity,
+    ModelMaturity, ModelMetadata, PhysicsQuality, ValidityIssue, ValidityLedger, ValiditySeverity,
 };
 use crate::world::{PropagationModel, Scenario, Waveform};
 use crate::AntennaPatternModel;
@@ -211,7 +211,19 @@ impl Catalog {
         if !self.seen.insert(name) {
             return;
         }
-        self.ledger.record_model(name, "1", reference, maturity);
+        let metadata = ModelMetadata {
+            name: name.into(),
+            version: "1".into(),
+            reference: reference.into(),
+            maturity,
+            valid_frequency_hz: None,
+            valid_temperature_c: None,
+            valid_salinity_psu: None,
+        };
+        if let Err(error) = self.ledger.register_model(metadata) {
+            self.ledger
+                .push(ValidityIssue::invalid(name, error.to_string()));
+        }
         if let Some(issue) = caveat {
             self.ledger.push(issue);
         }

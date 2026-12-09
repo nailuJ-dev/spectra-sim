@@ -1,11 +1,11 @@
 //! File helpers shared by every CLI subcommand.
 
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+use spectra_sim::artifact_io::{read_regular_bounded, MAX_TRANSFER_BYTES};
 use spectra_sim::formats::{iq_to_npy_bytes, sigmf_data_bytes, sigmf_meta_json};
 use spectra_sim::report::{scenario_validity_ledger, validity_report_markdown};
 use spectra_sim::{
@@ -14,24 +14,9 @@ use spectra_sim::{
 
 use super::ExtraFormat;
 
-/// Maximum accepted size of any input file (scenario, manifest, config).
-const MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
-
-/// Reads `path` fully, but never more than [`MAX_INPUT_BYTES`] plus one byte,
-/// so special files (`/dev/zero`, FIFOs) cannot exhaust memory.
+/// Read regular inputs within the existing 32 MiB CLI contract.
 fn read_bounded(path: &Path) -> Result<Vec<u8>> {
-    let file = fs::File::open(path).map_err(|error| io_with_path(error, path))?;
-    let mut bytes = Vec::new();
-    file.take(MAX_INPUT_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| io_with_path(error, path))?;
-    if bytes.len() > MAX_INPUT_BYTES {
-        return Err(SimError::DimensionLimit {
-            actual: bytes.len(),
-            max: MAX_INPUT_BYTES,
-        });
-    }
-    Ok(bytes)
+    read_regular_bounded(path, MAX_TRANSFER_BYTES)
 }
 
 /// Reads a bounded UTF-8 text file; invalid UTF-8 is an input error naming the file.

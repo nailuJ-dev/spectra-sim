@@ -44,3 +44,55 @@ fn seawater_model_marks_extrapolated_inputs() {
     .unwrap();
     assert!(!props.validity.issues().is_empty());
 }
+
+#[test]
+fn water_rejects_invalid_public_state_fields() {
+    for state in [
+        WaterState {
+            temperature_c: f64::NAN,
+            salinity_psu: 0.0,
+        },
+        WaterState {
+            temperature_c: -273.15,
+            salinity_psu: 0.0,
+        },
+        WaterState {
+            temperature_c: 20.0,
+            salinity_psu: -1.0,
+        },
+        WaterState {
+            temperature_c: 20.0,
+            salinity_psu: f64::INFINITY,
+        },
+    ] {
+        for model in [
+            WaterPermittivityModel::ConductiveLowFrequency,
+            WaterPermittivityModel::MeissnerWentzDoubleDebye,
+        ] {
+            assert!(water_properties(1.0e6, &state, model).is_err());
+        }
+    }
+    assert!(WaterState::new(-273.15, 0.0).is_err());
+}
+
+#[test]
+fn water_rejects_nonphysical_model_output() {
+    let state = WaterState::new(f64::MAX, 35.0).unwrap();
+    for model in [
+        WaterPermittivityModel::ConductiveLowFrequency,
+        WaterPermittivityModel::MeissnerWentzDoubleDebye,
+    ] {
+        assert!(water_properties(1.0e6, &state, model).is_err());
+    }
+}
+
+#[test]
+fn water_rejects_singular_debye_parameters() {
+    let state = WaterState::new(-45.0, 0.0).unwrap();
+    assert!(water_properties(
+        1.0e6,
+        &state,
+        WaterPermittivityModel::MeissnerWentzDoubleDebye,
+    )
+    .is_err());
+}
