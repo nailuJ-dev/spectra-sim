@@ -28,7 +28,7 @@ fn invalid_file(path: &Path) -> SimError {
     )
 }
 
-fn check_limit(max: usize) -> Result<()> {
+pub(crate) fn check_limit(max: usize) -> Result<()> {
     if max > MAX_TRANSFER_BYTES {
         return Err(SimError::DimensionLimit {
             actual: max,
@@ -74,7 +74,7 @@ pub fn read_regular_bounded(path: &Path, max: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn validate_name(name: &str) -> Result<()> {
+pub(crate) fn validate_name(name: &str) -> Result<()> {
     let invalid = || SimError::InvalidArgument("invalid portable artifact name".into());
     if name.is_empty()
         || name.len() > 128
@@ -156,9 +156,10 @@ impl ArtifactDirectory {
         }
         let (mut file, mut temporary) = TemporaryFile::create(&self.root)?;
         let path = temporary.path.as_path();
-        file.write_all(bytes).map_err(|error| io_at(error, path))?;
-        file.sync_all().map_err(|error| io_at(error, path))?;
+        let written = file.write_all(bytes).and_then(|()| file.sync_all());
+        // Close before error propagation so cleanup can unlink on Windows.
         drop(file);
+        written.map_err(|error| io_at(error, path))?;
         fs::hard_link(path, &destination).map_err(|error| io_at(error, &destination))?;
         let temporary_removed = fs::remove_file(path).is_ok();
         temporary.removed = temporary_removed;

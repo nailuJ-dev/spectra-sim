@@ -32,6 +32,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --all-targets --all-features
       - run: cargo test --locked --no-default-features --test artifact_io_contracts
+      - run: cargo test --locked --no-default-features --test artifact_job_contracts
+      - run: |
+          mkdir -p artifacts/sdk-example
+          cargo run --locked --example artifact_pipeline -- artifacts/sdk-example
+          python3 -c 'import json, pathlib; p = pathlib.Path("artifacts/sdk-example"); r = json.loads((p / "execution-report.json").read_text()); assert (p / "normalized.txt").read_bytes() == b"LABORATORY SAMPLE\n"; assert not (p / "cancelled.txt").exists(); assert r["history"]["succeeded"] == r["history"]["cancelled"] == 1; assert r["declared_reservations"]["tasks"] == 0'
       - run: cargo doc --all-features --no-deps
         env:
           RUSTDOCFLAGS: "-D warnings"
@@ -56,6 +61,7 @@ jobs:
           toolchain: "1.85.0"
       - run: cargo test --lib --locked
       - run: cargo test --locked --test artifact_io_contracts
+      - run: cargo test --locked --test artifact_job_contracts
       - run: cargo run --locked -- examples list
 
   package-qualification:

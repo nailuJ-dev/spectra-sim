@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::Serialize;
 use thiserror::Error;
 
+pub mod artifact_job;
 pub mod observability;
 
 /// Maximum simultaneous reservations.

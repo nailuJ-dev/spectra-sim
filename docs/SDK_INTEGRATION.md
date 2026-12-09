@@ -105,3 +105,51 @@ Exit code 3 is new in 0.5.0; earlier versions exited with 2 for I/O errors as we
 `provenance::BuildProvenance::current()` is an additive Rust API for recording compiler, target, profile, package version, RNG contract and an optional declared source revision. To set the revision, build with `SPECTRA_SOURCE_REVISION` set to the lowercase full commit hash. The declaration is not verified against a checkout. Missing metadata stays null. This does not change legacy replay JSON or output hashes, and is not an artifact signature or a guarantee of cross-platform equality. `canonical_sha256` hashes the crate's serde JSON representation, not an independent canonicalization standard.
 
 Directory provenance accepts regular files only and bounds the scan to 16 GiB, 100,000 entries and depth 64. File bytes are hashed incrementally with the existing length-prefixed representation. Use an immutable, trusted directory snapshot; same-size concurrent mutations are not guaranteed to be detected.
+
+## Generic bounded artifact pipeline (0.6 tranche 5)
+
+`execution::artifact_job::ArtifactJob` combines the execution monitor,
+admission controller, task lifecycle, cooperative cancellation and bounded
+artifact store. It runs synchronously on the caller thread. Construct it
+with distinct portable input/output names and explicit byte caps.
+The resource request is input cap + output cap + one overflow probe byte
+for logical memory payload and output cap for temporary disk payload.
+Neither is an OS quota: allocator capacity, metadata, callback allocations,
+filesystem blocks and retained outputs are not measured or enforced.
+
+The callback receives a read-only input slice, a zero-initialized fixed-size
+output slice and the cancellation token. It returns the number of bytes to
+publish. Returned lengths above the cap fail without publishing. No monitor
+lock is held while reading, transforming or publishing. The callback must
+be synchronous, cooperative and must not retain resources or start detached
+work. Callback errors are recorded as failures; a panic during unwinding
+releases the lease and records abandonment. Abort cannot run destructors.
+Pre-cancelled jobs never reserve or read. Cancellation observed at the
+pre-publication checkpoint produces no output; once publication starts,
+the actual I/O result determines the outcome. A callback error or invalid
+returned length takes precedence over cancellation.
+
+The task is terminal and its payload buffers released before the function
+returns on ordinary success, cancellation or I/O/transform failure. Admission
+rejection remains a recorded refusal and abandoned pending handle, not a
+terminal execution failure. Report snapshots can be published separately;
+they are not part of an atomic multi-file transaction or the job reservation.
+See [ARTIFACT_IO.md](ARTIFACT_IO.md) for trusted-directory limitations.
+
+Run this example in a fresh existing directory on a hard-link-capable
+filesystem:
+
+```bash
+mkdir -p artifacts/sdk-example
+cargo run --locked --example artifact_pipeline -- artifacts/sdk-example
+```
+
+The example writes a text input, deterministic normalized output and a
+versioned JSON execution report. It also exercises cancellation without
+creating the cancelled output. Re-running in the same directory fails
+closed rather than overwriting prior artifacts.
+
+```bash
+cargo test --locked --test artifact_job_contracts
+cargo test --locked --no-default-features --test artifact_job_contracts
+```
