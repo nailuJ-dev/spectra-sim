@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -16,7 +17,7 @@ def fixture():
         rows.append({
             "reference": {
                 "id": key, "unit": unit, "expected": value, "kind": "analytical",
-                "source": "fixture", "assumptions": "fixture",
+                "source": checker.SOURCE, "assumptions": checker.ASSUMPTIONS,
                 "tolerance": {"absolute": 1e-12, "relative": 1e-12},
             },
             "observed": value, "absolute_error": 0.0,
@@ -46,6 +47,20 @@ class ScientificValidationCheckTests(unittest.TestCase):
                 report["results"][0]["observed"] = value
                 with self.assertRaises(ValueError):
                     checker.validate(report)
+
+    def test_forged_assumptions_and_boolean_reference(self):
+        for key, value in (("assumptions", "other medium"), ("expected", False)):
+            with self.subTest(key=key):
+                report = fixture()
+                report["results"][0]["reference"][key] = value
+                with self.assertRaises(ValueError):
+                    checker.validate(report)
+
+    def test_duplicate_keys_and_nonstandard_json_constants(self):
+        with self.assertRaises(ValueError):
+            json.loads('{"passed": false, "passed": true}', object_pairs_hook=checker.strict_object)
+        with self.assertRaises(ValueError):
+            json.loads('{"observed": NaN}', parse_constant=checker.invalid_constant)
 
     def test_relaxed_tolerance_is_rejected(self):
         report = fixture()
