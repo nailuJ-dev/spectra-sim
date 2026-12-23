@@ -142,11 +142,18 @@ pub fn cuas_recorded_scenario(
     target: &Target,
     measurement: &RadarMeasurement,
 ) -> Result<GoldenCuasScenarioOut> {
-    let candidate = CandidateOut {
-        timestamp_ms: scenario.timestamp_ms,
-        position: enu_to_geo(&scenario.origin, target.state.position_enu_m)?,
-        velocity: enu_velocity_to_ned(target.state.velocity_enu_mps),
-    };
+    let radar = &scenario
+        .cuas_job
+        .as_ref()
+        .ok_or_else(|| SimError::InvalidArgument("scenario has no cuas_job".into()))?
+        .radar;
+    let measurement = &observe(
+        scenario,
+        measurement,
+        radar.bandwidth_hz * radar.coherent_time_s,
+        radar.coherent_time_s,
+    )?;
+    let candidate = observed_candidate(scenario, sensor_id, measurement)?;
     let cooperative_tracks = cooperative_tracks(scenario, target)?;
     let rf_energy = rf_energy_proxy(scenario, sensor_id, target)?;
     let expected = expected_label(target.kind).to_string();
@@ -185,13 +192,17 @@ pub fn cuas_isac_scenario(
     target: &Target,
     measurement: &IsacMeasurement,
 ) -> Result<GoldenCuasScenarioOut> {
-    let candidate = CandidateOut {
-        timestamp_ms: scenario.timestamp_ms,
-        position: enu_to_geo(&scenario.origin, target.state.position_enu_m)?,
-        velocity: enu_velocity_to_ned(target.state.velocity_enu_mps),
-    };
-    let features = cuas_reference_features(
+    // OFDM sensing integrates over the occupied band and all symbols.
+    let bandwidth_hz = crate::SPEED_OF_LIGHT_MPS / (2.0 * measurement.range_resolution_m);
+    let observed = observe(
+        scenario,
         &measurement.radar,
+        bandwidth_hz * measurement.coherent_time_s,
+        measurement.coherent_time_s,
+    )?;
+    let candidate = observed_candidate(scenario, infrastructure_id, &observed)?;
+    let features = cuas_reference_features(
+        &observed,
         rf_energy_proxy(scenario, infrastructure_id, target)?,
         target.rf_burstiness,
         target.angular_rate_dps,
@@ -213,6 +224,90 @@ pub fn cuas_isac_scenario(
         candidate: Some(candidate),
         cooperative_tracks: cooperative_tracks(scenario, target)?,
         expected_label: Some(expected_label(target.kind).to_string()),
+    })
+}
+
+/// Turns a noise-free radar solution into one simulated dwell.
+///
+/// * Swerling I: the radar cross-section seen during the dwell is exponentially
+///   distributed around the target mean, which scales power, SNR and RCS.
+/// * Ideal coherent integration raises the single-pulse SNR by the
+///   time-bandwidth product `B * T`.
+/// * Range, radial velocity and angle errors are Gaussian, with the usual
+///   `resolution / sqrt(2 SNR)` accuracy law (monopulse slope 1.6 for angles).
+///
+/// No detection threshold is applied: a dwell is reported even when the target
+/// would be missed. The draw depends only on the scenario seed.
+fn observe(
+    scenario: &Scenario,
+    truth: &RadarMeasurement,
+    time_bandwidth: f64,
+    coherent_time_s: f64,
+) -> Result<RadarMeasurement> {
+    let mut rng = DeterministicRng::new(scenario.seed ^ 0x4F42_5345_5256_4544);
+    let fluctuation = (-(1.0 - rng.unit_f64()).ln()).max(1.0e-6);
+    let fluctuation_db = 10.0 * fluctuation.log10();
+    let integrated_snr =
+        10.0_f64.powf(f64::from(truth.snr_db) / 10.0) * time_bandwidth * fluctuation;
+    // Below 0 dB the accuracy law no longer holds: keep errors at one cell or less.
+    let scale = 1.0 / (2.0 * integrated_snr.max(1.0)).sqrt();
+
+    let mut out = truth.clone();
+    out.range_m = rng
+        .normal(truth.range_m, truth.range_resolution_m * scale)?
+        .max(0.01);
+    out.radial_velocity_mps = rng.normal(
+        truth.radial_velocity_mps,
+        truth.velocity_resolution_mps * scale,
+    )?;
+    let angle_sigma = truth.angle_resolution_deg * scale / 1.6;
+    let azimuth = rng.normal(truth.azimuth_deg, angle_sigma)?;
+    out.azimuth_deg = (azimuth + 180.0).rem_euclid(360.0) - 180.0;
+    out.elevation_deg = rng
+        .normal(truth.elevation_deg, angle_sigma)?
+        .clamp(-90.0, 90.0);
+    out.received_power_dbm += fluctuation_db;
+    out.snr_db += fluctuation_db as f32;
+    out.rcs_m2 *= fluctuation;
+
+    // The micro-Doppler spread is only known to one Doppler bin.
+    let bin_hz = 1.0 / coherent_time_s;
+    let spread_hz = (f64::from(truth.doppler_spread_hz) / bin_hz).round() * bin_hz;
+    out.doppler_spread_hz = spread_hz as f32;
+    out.micro_doppler_index = (spread_hz / (spread_hz + 500.0)) as f32;
+    Ok(out)
+}
+
+/// Candidate track built from what the sensor measured. A single dwell only
+/// observes the velocity component along the line of sight.
+fn observed_candidate(
+    scenario: &Scenario,
+    sensor_id: &str,
+    measurement: &RadarMeasurement,
+) -> Result<CandidateOut> {
+    let sensor = scenario.receiver(sensor_id)?.state;
+    let azimuth = measurement.azimuth_deg.to_radians();
+    let elevation = measurement.elevation_deg.to_radians();
+    let line_of_sight = Vec3 {
+        x: elevation.cos() * azimuth.sin(),
+        y: elevation.cos() * azimuth.cos(),
+        z: elevation.sin(),
+    };
+    let position = Vec3 {
+        x: sensor.position_enu_m.x + measurement.range_m * line_of_sight.x,
+        y: sensor.position_enu_m.y + measurement.range_m * line_of_sight.y,
+        z: sensor.position_enu_m.z + measurement.range_m * line_of_sight.z,
+    };
+    // Ground-relative radial speed: add back the known sensor motion.
+    let radial_mps = measurement.radial_velocity_mps + sensor.velocity_enu_mps.dot(line_of_sight);
+    Ok(CandidateOut {
+        timestamp_ms: scenario.timestamp_ms,
+        position: enu_to_geo(&scenario.origin, position)?,
+        velocity: enu_velocity_to_ned(Vec3 {
+            x: radial_mps * line_of_sight.x,
+            y: radial_mps * line_of_sight.y,
+            z: radial_mps * line_of_sight.z,
+        }),
     })
 }
 

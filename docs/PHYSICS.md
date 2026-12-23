@@ -44,6 +44,8 @@ The monostatic radar power estimate follows the classical radar range equation w
 
 Range resolution is approximated by `c/(2B)`. Radial-velocity resolution uses wavelength and coherent processing time. ULA angular resolution is an aperture approximation and should not be interpreted as a calibrated estimator covariance.
 
+The C-UAS sensor frame simulates one dwell of that solution. The radar cross-section follows Swerling I (exponential around the target mean), ideal coherent integration multiplies the SNR by the time-bandwidth product `B T`, and range, radial velocity and angle receive Gaussian errors of standard deviation `resolution / sqrt(2 SNR)` (angles further divided by a monopulse slope of 1.6), held at one cell or less below 0 dB. `snr_db` stays referred to the bandwidth before integration. No detection threshold is applied. `radar_truth.json` remains noise-free, and `rf_burstiness` and `angular_rate_dps` are scenario inputs rather than measurements.
+
 ## Micro-Doppler
 
 For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.

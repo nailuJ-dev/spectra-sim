@@ -1,7 +1,8 @@
 ## Unreleased
 
 ### Fixed
-- I/Q samples now carry thermal noise `kTF * fs` over the sampled bandwidth. Previously the noise of the occupied bandwidth was spread over the whole sample rate, which understated its density by `fs / B`. `thermal_noise_dbm` and `snr_db` keep their meaning (referred to the occupied bandwidth).
+-- The C-UAS sensor frame and candidate track are now simulated measurements (Swerling I fluctuation, range, velocity and angle errors, line-of-sight velocity only) instead of copies of the ground truth.
+ I/Q samples now carry thermal noise `kTF * fs` over the sampled bandwidth. Previously the noise of the occupied bandwidth was spread over the whole sample rate, which understated its density by `fs / B`. `thermal_noise_dbm` and `snr_db` keep their meaning (referred to the occupied bandwidth).
 - The AGC levels the total signal plus noise power instead of the signal alone, so low-SNR captures no longer saturate the ADC.
 - `propagate_stack` now follows refraction and includes all multiple reflections; it previously applied each interface at the incidence angle and ignored reflections.
 - The Sionna RT adapter applies the same noise and AGC rules.
