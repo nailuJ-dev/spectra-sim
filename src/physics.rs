@@ -37,6 +37,9 @@ pub fn free_space_path_loss_db(frequency_hz: f64, distance_m: f64) -> Result<f64
     Ok(20.0 * (4.0 * std::f64::consts::PI * distance_m / lambda).log10())
 }
 
+/// Noise power referred to the receiver input, `k B (T + 290 K (F - 1))`,
+/// where `temperature_k` is the antenna noise temperature and the noise figure
+/// is defined against the IEEE reference temperature of 290 K.
 pub fn thermal_noise_dbm(
     bandwidth_hz: f64,
     temperature_k: f64,
@@ -53,8 +56,9 @@ pub fn thermal_noise_dbm(
             "invalid thermal-noise parameters".into(),
         ));
     }
-    let watts = BOLTZMANN_J_PER_K * temperature_k * bandwidth_hz;
-    Ok(10.0 * (watts * 1_000.0).max(1e-300).log10() + noise_figure_db)
+    let receiver_k = 290.0 * (10.0_f64.powf(noise_figure_db / 10.0) - 1.0);
+    let watts = BOLTZMANN_J_PER_K * (temperature_k + receiver_k) * bandwidth_hz;
+    Ok(10.0 * (watts * 1_000.0).max(1e-300).log10())
 }
 
 pub fn line_of_sight_unit(from: Vec3, to: Vec3) -> Result<Vec3> {

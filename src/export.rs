@@ -197,7 +197,8 @@ pub fn cuas_isac_scenario(
     let observed = observe(
         scenario,
         &measurement.radar,
-        bandwidth_hz * measurement.coherent_time_s,
+        // The cyclic prefix lengthens the dwell but adds no processed energy.
+        bandwidth_hz * measurement.symbols as f64 / measurement.subcarrier_spacing_hz,
         measurement.coherent_time_s,
     )?;
     let candidate = observed_candidate(scenario, infrastructure_id, &observed)?;

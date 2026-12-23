@@ -10,7 +10,7 @@ pub struct NativeSpaceBackend;
 
 impl NativeSpaceBackend {
     pub fn propagate_tle(&self, tle: &Tle, epoch: AbsoluteEpoch) -> Result<AbsoluteOrbitState> {
-        Sgp4Propagator::from_tle(tle)?.propagate(epoch)
+        Sgp4Propagator::from_tle_afspc(tle)?.propagate(epoch)
     }
 
     pub fn propagate_omm(
@@ -18,7 +18,7 @@ impl NativeSpaceBackend {
         omm: &OmmMessage,
         epoch: AbsoluteEpoch,
     ) -> Result<AbsoluteOrbitState> {
-        Sgp4Propagator::from_omm(omm)?.propagate(epoch)
+        Sgp4Propagator::from_omm_afspc(omm)?.propagate(epoch)
     }
 
     pub fn transform(
