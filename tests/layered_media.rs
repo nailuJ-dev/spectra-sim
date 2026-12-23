@@ -38,3 +38,139 @@ fn a_seawater_layer_reduces_complex_amplitude() {
     assert!(out.complex_gain.abs() < 1.0);
     assert!(out.attenuation_db > 0.0);
 }
+
+const C_MPS: f64 = 299_792_458.0;
+
+fn dielectric(relative_permittivity: f64) -> MaterialProperties {
+    MaterialProperties {
+        relative_permittivity: Complex64::new(relative_permittivity, 0.0),
+        relative_permeability: 1.0,
+        conductivity_s_per_m: 0.0,
+        validity: ValidityLedger::default(),
+    }
+}
+
+fn stack(layers: &[(Option<f64>, MaterialProperties)]) -> MediumStack {
+    MediumStack::new(
+        layers
+            .iter()
+            .map(|(d, m)| MediumLayer::new(*d, m.clone()).unwrap())
+            .collect(),
+    )
+    .unwrap()
+}
+
+/// Vacuum wavenumber consistent with the crate's mu0 and eps0 constants.
+fn k0(frequency_hz: f64) -> f64 {
+    std::f64::consts::TAU * frequency_hz / C_MPS
+}
+
+#[test]
+fn quarter_wave_matching_layer_transmits_all_power() {
+    let f = 1.0e9;
+    let d = C_MPS / f / (4.0 * 2.0);
+    let s = stack(&[
+        (None, dielectric(1.0)),
+        (Some(d), dielectric(4.0)),
+        (None, dielectric(16.0)),
+    ]);
+    let out = propagate_stack(&s, f, 0.0, Polarization::Te).unwrap();
+    // Matched: n_exit |t|^2 = n_incident, so |t| = sqrt(1/4).
+    assert!((out.complex_gain.abs() - 0.5).abs() < 1e-8);
+}
+
+#[test]
+fn half_wave_slab_is_transparent_with_inverted_phase() {
+    let f = 1.0e9;
+    let d = C_MPS / f / (2.0 * 2.0);
+    let s = stack(&[
+        (None, dielectric(1.0)),
+        (Some(d), dielectric(4.0)),
+        (None, dielectric(1.0)),
+    ]);
+    let out = propagate_stack(&s, f, 0.0, Polarization::Te).unwrap();
+    assert!((out.complex_gain.re + 1.0).abs() < 1e-8);
+    assert!(out.complex_gain.im.abs() < 1e-8);
+}
+
+#[test]
+fn oblique_slab_matches_the_airy_formula_at_the_refracted_angle() {
+    let (f, d, theta) = (1.0e9, 0.2_f64, 60.0_f64.to_radians());
+    let s = stack(&[
+        (None, dielectric(1.0)),
+        (Some(d), dielectric(4.0)),
+        (None, dielectric(1.0)),
+    ]);
+    let cos_i = theta.cos();
+    let cos_t = (1.0 - (theta.sin() / 2.0).powi(2)).sqrt();
+    let phase = k0(f) * 2.0 * d * cos_t;
+    // Interface reflection seen from air, for tangential E.
+    let r_te = (cos_i - 2.0 * cos_t) / (cos_i + 2.0 * cos_t);
+    let r_tm = (cos_t - 2.0 * cos_i) / (cos_t + 2.0 * cos_i);
+    for (polarization, r) in [(Polarization::Te, r_te), (Polarization::Tm, r_tm)] {
+        let out = propagate_stack(&s, f, theta, polarization).unwrap();
+        // t = (1 - r^2) e^{-j phase} / (1 - r^2 e^{-2j phase})
+        let num = Complex64::from_polar(1.0 - r * r, -phase);
+        let den = Complex64::new(1.0, 0.0) - Complex64::from_polar(r * r, -2.0 * phase);
+        let expected = num / den;
+        assert!(
+            (out.complex_gain - expected).abs() < 1e-8,
+            "{polarization:?}: {:?} expected {expected:?}",
+            out.complex_gain
+        );
+    }
+}
+
+#[test]
+fn single_interface_matches_fresnel_transmission() {
+    let (a, b) = (dielectric(1.0), dielectric(2.25));
+    let s = stack(&[(None, a.clone()), (None, b.clone())]);
+    for polarization in [Polarization::Te, Polarization::Tm] {
+        let theta = 50.0_f64.to_radians();
+        let out = propagate_stack(&s, 1.0e9, theta, polarization).unwrap();
+        let fresnel = fresnel_coefficients(1.0e9, &a, &b, theta, polarization).unwrap();
+        assert!((out.complex_gain - fresnel.transmission).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn refracted_phase_advance_uses_the_normal_wavenumber() {
+    let (f, theta) = (1.0e9, 60.0_f64.to_radians());
+    let gain = |depth: f64| {
+        let s = stack(&[(None, dielectric(1.0)), (Some(depth), dielectric(81.0))]);
+        propagate_stack(&s, f, theta, Polarization::Te)
+            .unwrap()
+            .complex_gain
+    };
+    let kz = k0(f) * (81.0 - theta.sin().powi(2)).sqrt();
+    let ratio = gain(2.0) / gain(1.0);
+    assert!((ratio - Complex64::from_polar(1.0, -kz)).abs() < 1e-7);
+}
+
+#[test]
+fn field_beyond_the_critical_angle_is_evanescent() {
+    let (f, theta) = (1.0e9, 45.0_f64.to_radians());
+    let gain = |depth: f64| {
+        let s = stack(&[(None, dielectric(4.0)), (Some(depth), dielectric(1.0))]);
+        propagate_stack(&s, f, theta, Polarization::Te)
+            .unwrap()
+            .complex_gain
+            .abs()
+    };
+    let decay = k0(f) * (4.0 * theta.sin().powi(2) - 1.0).sqrt();
+    assert!((gain(0.2) / gain(0.1) - (-decay * 0.1).exp()).abs() < 1e-8);
+}
+
+#[test]
+fn a_very_thick_lossy_slab_stays_finite() {
+    let mut lossy = dielectric(80.0);
+    lossy.conductivity_s_per_m = 4.0;
+    let s = stack(&[
+        (None, dielectric(1.0)),
+        (Some(1_000.0), lossy),
+        (None, dielectric(1.0)),
+    ]);
+    let out = propagate_stack(&s, 1.0e9, 0.3, Polarization::Tm).unwrap();
+    assert!(out.complex_gain.abs() < 1e-100);
+    assert!(out.attenuation_db.is_finite());
+}

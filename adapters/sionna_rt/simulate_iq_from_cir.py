@@ -57,9 +57,13 @@ def main():
     snr=max(signal_w/max(noise_w,1e-30),1e-12)
     rms=float(np.sqrt(np.mean(np.abs(y)**2)))
     target=float(receiver['agc_target_rms'])
-    if rms>1e-15: y*=target/rms
+    if rms<=1e-15: raise SystemExit('channel produced no measurable power in the capture window')
+    # snr is referred to the occupied bandwidth; the samples carry white noise
+    # over the whole sampled bandwidth and the AGC levels signal plus noise.
+    sampled_snr=snr*bw/fs
+    y*=target/math.sqrt(1.0+1.0/sampled_snr)/rms
     rng=np.random.default_rng(int(scenario['seed']))
-    noise_rms=target/math.sqrt(snr)
+    noise_rms=target/math.sqrt(1.0+sampled_snr)
     noise=(rng.normal(0,noise_rms/math.sqrt(2),count)+1j*rng.normal(0,noise_rms/math.sqrt(2),count))
     ppm=float(receiver['oscillator_ppm']); cfo=float(emitter['center_frequency_hz'])*ppm*1e-6
     phase_walk=np.cumsum(rng.normal(0,float(receiver['phase_noise_rad_std']),count))

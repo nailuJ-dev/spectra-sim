@@ -106,16 +106,21 @@ pub fn simulate_iq(
         propagation,
         &mut rng,
     )?;
+    // `thermal_noise_dbm` and `snr_db` are referred to the occupied bandwidth.
+    // The samples carry white noise over the whole sampled bandwidth, at the
+    // same power spectral density kTF.
+    let occupied_bandwidth_hz = emitter.bandwidth_hz.min(receiver.sample_rate_hz);
     let noise_dbm = thermal_noise_dbm(
-        emitter.bandwidth_hz.min(receiver.sample_rate_hz),
+        occupied_bandwidth_hz,
         environment.temperature_k,
         receiver.noise_figure_db,
     )?;
     let snr_db = budget.received_power_dbm - noise_dbm;
-    let signal_to_noise = db_to_linear(snr_db);
-    if !signal_to_noise.is_finite() || signal_to_noise <= 0.0 {
+    let sampled_snr = db_to_linear(snr_db) * (occupied_bandwidth_hz / receiver.sample_rate_hz);
+    if !sampled_snr.is_finite() || sampled_snr <= 0.0 {
         return Err(SimError::InvalidArgument(
-            "link SNR is not representable as a positive finite ratio".into(),
+            "link SNR over the sampled bandwidth is not representable as a positive finite ratio"
+                .into(),
         ));
     }
     let target_rms = receiver.agc_target_rms;
@@ -141,8 +146,10 @@ pub fn simulate_iq(
         ));
     }
 
-    let agc_gain = target_rms / mean_power.sqrt();
-    let noise_rms = target_rms / signal_to_noise.sqrt();
+    // The AGC levels the expected total power, signal plus noise, to the target.
+    let signal_rms = target_rms / (1.0 + sampled_snr.recip()).sqrt();
+    let noise_rms = target_rms / (1.0 + sampled_snr).sqrt();
+    let agc_gain = signal_rms / mean_power.sqrt();
     let noise_component_std = noise_rms / 2.0_f64.sqrt();
     let oscillator_offset = emitter.center_frequency_hz * receiver.oscillator_ppm * 1e-6;
     let frequency_offset = budget.doppler_hz + oscillator_offset;

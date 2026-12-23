@@ -21,10 +21,9 @@ The tolerances test mathematical identities, not agreement with measurements.
 An infinite skin depth is intentional for an exactly lossless medium. For
 nonzero attenuation, an unrepresentable reciprocal is an error. Numerical
 changes can alter results at floating-point precision; replay hashes should
-not be assumed portable across builds or versions. The current layer-stack
-model is a simplified sequential transmission model, not a full multilayer
-scattering solver (multiple internal reflections and angle tracking are not
-validated by these tests).
+not be assumed portable across builds or versions. The layer-stack
+model is checked separately in `tests/layered_media.rs` against closed-form
+slab, critical-angle and Fresnel results.
 
 ## Model metadata registry
 
