@@ -23,8 +23,8 @@ use crate::{Result, SimError};
 
 use super::{
     ground_station_az_el_range, transform_absolute_state, AbsoluteEpoch, AbsoluteOrbitState,
-    EopTable, GeodeticPosition, GroundStation, ReferenceFrame, Sgp4Propagator, TimeScale, Tle,
-    SPEED_OF_LIGHT_M_PER_S,
+    EopTable, GeodeticPosition, GroundStation, OmmMessage, ReferenceFrame, Sgp4Propagator,
+    TimeScale, Tle, SPEED_OF_LIGHT_M_PER_S,
 };
 
 /// Schema identifier written into every [`PassResult`].
@@ -89,6 +89,30 @@ pub struct PassEopInput {
 #[serde(deny_unknown_fields)]
 pub struct PassConfig {
     pub tle: PassTleInput,
+    pub ground_station: PassStationInput,
+    /// UTC start epoch, `YYYY-MM-DDThh:mm:ss[.fff][Z]`.
+    pub start_utc: String,
+    pub duration_s: f64,
+    pub step_s: f64,
+    pub carrier_frequency_hz: f64,
+    pub eop: PassEopInput,
+}
+
+/// Orbit Mean-elements Message of the satellite (CCSDS 502.0), read from a file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PassOmmInput {
+    /// Path to a `.kvn`, `.xml` or `.json` file; relative paths are resolved
+    /// against the config file.
+    pub path: String,
+}
+
+/// Same input as [`PassConfig`], with an OMM in place of the TLE. OMM carries
+/// catalog numbers above 99999, which the TLE format cannot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OmmPassConfig {
+    pub omm: PassOmmInput,
     pub ground_station: PassStationInput,
     /// UTC start epoch, `YYYY-MM-DDThh:mm:ss[.fff][Z]`.
     pub start_utc: String,
@@ -177,37 +201,80 @@ pub fn pass_sample_count(duration_s: f64, step_s: f64) -> Result<usize> {
     Ok(intervals as usize + 1)
 }
 
+/// Time grid and station of a pass computation.
+struct PassRequest<'a> {
+    object_name: Option<String>,
+    ground_station: &'a PassStationInput,
+    start_utc: &'a str,
+    duration_s: f64,
+    step_s: f64,
+    carrier_frequency_hz: f64,
+}
+
 /// Computes the station-relative pass geometry of a TLE on a fixed time grid.
 pub fn compute_pass(config: &PassConfig, eop: &EopTable) -> Result<PassResult> {
+    let tle = Tle::parse(
+        config.tle.object_name.clone(),
+        &config.tle.line1,
+        &config.tle.line2,
+    )?;
+    let request = PassRequest {
+        object_name: config.tle.object_name.clone(),
+        ground_station: &config.ground_station,
+        start_utc: &config.start_utc,
+        duration_s: config.duration_s,
+        step_s: config.step_s,
+        carrier_frequency_hz: config.carrier_frequency_hz,
+    };
+    propagate_pass(&request, &Sgp4Propagator::from_tle(&tle)?, eop)
+}
+
+/// Like [`compute_pass`], from an already parsed OMM (`config.omm` only records
+/// where it came from).
+pub fn compute_pass_from_omm(
+    config: &OmmPassConfig,
+    omm: &OmmMessage,
+    eop: &EopTable,
+) -> Result<PassResult> {
+    let request = PassRequest {
+        object_name: omm.fields.get("OBJECT_NAME").cloned(),
+        ground_station: &config.ground_station,
+        start_utc: &config.start_utc,
+        duration_s: config.duration_s,
+        step_s: config.step_s,
+        carrier_frequency_hz: config.carrier_frequency_hz,
+    };
+    propagate_pass(&request, &Sgp4Propagator::from_omm(omm)?, eop)
+}
+
+fn propagate_pass(
+    config: &PassRequest<'_>,
+    propagator: &Sgp4Propagator,
+    eop: &EopTable,
+) -> Result<PassResult> {
     let count = pass_sample_count(config.duration_s, config.step_s)?;
     if !config.carrier_frequency_hz.is_finite() || config.carrier_frequency_hz <= 0.0 {
         return Err(SimError::InvalidArgument(
             "carrier_frequency_hz must be positive and finite".into(),
         ));
     }
-    let station = build_station(&config.ground_station)?;
-    let tle = Tle::parse(
-        config.tle.object_name.clone(),
-        &config.tle.line1,
-        &config.tle.line2,
-    )?;
-    let propagator = Sgp4Propagator::from_tle(&tle)?;
-    let start = AbsoluteEpoch::parse_ccsds(&config.start_utc, TimeScale::Utc)?;
+    let station = build_station(config.ground_station)?;
+    let start = AbsoluteEpoch::parse_ccsds(config.start_utc, TimeScale::Utc)?;
     let f = config.carrier_frequency_hz;
 
     let mut samples = Vec::with_capacity(count);
     for k in 0..count {
         let t_s = k as f64 * config.step_s;
         let epoch = start.shift_si_seconds(t_s, None)?;
-        let now = geometry(&propagator, &station, eop, epoch)?;
+        let now = geometry(propagator, &station, eop, epoch)?;
         let before = geometry(
-            &propagator,
+            propagator,
             &station,
             eop,
             epoch.shift_si_seconds(-DOPPLER_RATE_HALF_STEP_S, None)?,
         )?;
         let after = geometry(
-            &propagator,
+            propagator,
             &station,
             eop,
             epoch.shift_si_seconds(DOPPLER_RATE_HALF_STEP_S, None)?,
@@ -231,9 +298,9 @@ pub fn compute_pass(config: &PassConfig, eop: &EopTable) -> Result<PassResult> {
     let windows = visibility_windows(&samples);
     Ok(PassResult {
         schema_version: PASS_SCHEMA_VERSION.into(),
-        object_name: config.tle.object_name.clone(),
+        object_name: config.object_name.clone(),
         station: station.name.clone(),
-        start_utc: config.start_utc.clone(),
+        start_utc: config.start_utc.to_owned(),
         step_s: config.step_s,
         carrier_frequency_hz: f,
         eop_source: eop.source_label().into(),

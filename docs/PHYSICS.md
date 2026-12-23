@@ -30,7 +30,9 @@ The reference receiver applies, in this order:
 
 Validation: closed-form quarter-wave, half-wave, oblique Airy, critical-angle and Fresnel cases in `tests/layered_media.rs`.
 
-Limits: planar, homogeneous, isotropic layers and a single plane wave. `fresnel_coefficients` on its own still ignores conductivity in the refraction angle.
+Limits: planar, homogeneous, isotropic layers and a single plane wave.
+
+`fresnel_coefficients` uses the same complex wavenumbers, so a single interface agrees with the stack.
 
 ## Doppler
 

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AbsoluteEpoch, AbsoluteOrbitState, ReferenceFrame, Result, SimError};
+use crate::{AbsoluteEpoch, AbsoluteOrbitState, ReferenceFrame, Result, SimError, TimeScale};
 
 use super::{parse_f64, parse_reference_frame, parse_time_scale, parse_xml_tree, XmlNode};
 
@@ -314,7 +314,7 @@ fn build_trajectory_block(
                 "OCM trajLine contains no elements".into(),
             ));
         }
-        let epoch = AbsoluteEpoch::parse_ccsds(columns[0], time_scale)?;
+        let epoch = trajectory_epoch(columns[0], message_metadata, time_scale)?;
         let raw_fields = columns[1..]
             .iter()
             .map(|value| parse_f64(value, "OCM trajectory"))
@@ -358,6 +358,22 @@ fn build_trajectory_block(
         metadata: block_metadata,
         records,
     })
+}
+
+/// A trajectory time tag is either a calendar time or a number of SI seconds
+/// after the `EPOCH_TZERO` metadata value.
+fn trajectory_epoch(
+    tag: &str,
+    message_metadata: &BTreeMap<String, String>,
+    time_scale: TimeScale,
+) -> Result<AbsoluteEpoch> {
+    let Ok(seconds) = tag.parse::<f64>() else {
+        return AbsoluteEpoch::parse_ccsds(tag, time_scale);
+    };
+    let tzero = message_metadata.get("EPOCH_TZERO").ok_or_else(|| {
+        SimError::InvalidArgument("relative OCM time tag requires EPOCH_TZERO".into())
+    })?;
+    AbsoluteEpoch::parse_ccsds(tzero, time_scale)?.shift_si_seconds(seconds, None)
 }
 
 fn trajectory_frame(

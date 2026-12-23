@@ -1,25 +1,29 @@
-//! `space-pass` subcommand: ground-station pass prediction from a TLE.
+//! `space-pass` subcommand: ground-station pass prediction from a TLE or an OMM.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use spectra_sim::viz::timeline_svg;
-use spectra_sim::{compute_pass, parse_eop, PassConfig, PassResult, Result, SimError};
+use spectra_sim::{
+    compute_pass, compute_pass_from_omm, parse_eop, EopFormat, EopTable, OmmMessage, OmmPassConfig,
+    PassConfig, PassEopInput, PassResult, Result, SimError,
+};
 
 use super::io::{ensure_dir, io_with_path, read_json, read_text};
 
 /// Runs the pass computation and writes `pass.json` plus SVG timelines.
-pub fn run(config_path: &Path, out: &Path) -> Result<()> {
-    let config: PassConfig = read_json(config_path)?;
-    let eop_path = resolve_relative(config_path, &config.eop.path);
-    let eop_text = read_text(&eop_path)?;
-    let eop = parse_eop(config.eop.format, &eop_text).map_err(|error| match error {
-        SimError::InvalidArgument(message) => {
-            SimError::InvalidArgument(format!("{}: {message}", eop_path.display()))
-        }
-        other => other,
-    })?;
-    let result = compute_pass(&config, &eop)?;
+pub fn run(config_path: &Path, out: &Path, eop_predictions: bool) -> Result<()> {
+    let raw: serde_json::Value = read_json(config_path)?;
+    let result = if raw.get("omm").is_some() {
+        let config: OmmPassConfig = read_json(config_path)?;
+        let omm = load_omm(&resolve_relative(config_path, &config.omm.path))?;
+        let eop = load_eop(config_path, &config.eop, eop_predictions)?;
+        compute_pass_from_omm(&config, &omm, &eop)?
+    } else {
+        let config: PassConfig = read_json(config_path)?;
+        let eop = load_eop(config_path, &config.eop, eop_predictions)?;
+        compute_pass(&config, &eop)?
+    };
     ensure_dir(out)?;
     super::io::write_json(&out.join("pass.json"), &result)?;
     write_svg(&out.join("elevation.svg"), &elevation_svg(&result))?;
@@ -36,6 +40,45 @@ pub fn run(config_path: &Path, out: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+fn load_eop(config_path: &Path, input: &PassEopInput, predictions: bool) -> Result<EopTable> {
+    let path = resolve_relative(config_path, &input.path);
+    let text = read_text(&path)?;
+    let table = match input.format {
+        EopFormat::Finals2000a if predictions => EopTable::from_finals2000a_with_predictions(&text),
+        format => parse_eop(format, &text),
+    };
+    table.map_err(|error| match error {
+        SimError::InvalidArgument(message) => {
+            SimError::InvalidArgument(format!("{}: {message}", path.display()))
+        }
+        other => other,
+    })
+}
+
+/// Reads an OMM in the encoding named by the file extension. A JSON array, as
+/// served by catalog providers, must hold exactly one message.
+fn load_omm(path: &Path) -> Result<OmmMessage> {
+    let text = read_text(path)?;
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    match extension.as_deref() {
+        Some("kvn") => OmmMessage::from_kvn(&text),
+        Some("xml") => OmmMessage::from_xml(&text),
+        Some("json") => match serde_json::from_str::<serde_json::Value>(&text)? {
+            serde_json::Value::Array(items) if items.len() == 1 => {
+                OmmMessage::from_json(&items[0].to_string())
+            }
+            _ => OmmMessage::from_json(&text),
+        },
+        _ => Err(SimError::InvalidArgument(format!(
+            "{}: OMM files must end in .kvn, .xml or .json",
+            path.display()
+        ))),
+    }
 }
 
 /// Resolves `path` against the directory of `config_path` when it is relative.
