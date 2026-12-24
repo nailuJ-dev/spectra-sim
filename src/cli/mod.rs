@@ -330,7 +330,7 @@ fn cmd_sigint(scenario_path: &Path, out: &Path, also: &[ExtraFormat]) -> Result<
     let run = run_sigint(&scenario)?;
     write_sigint_outputs(out, &scenario, &run)?;
     write_validity_report(out, &scenario)?;
-    write_iq_extras(out, &run.simulation.capture, also)
+    write_iq_extras(out, &scenario, &run, also)
 }
 
 fn cmd_cuas(scenario_path: &Path, out: &Path) -> Result<()> {

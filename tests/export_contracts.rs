@@ -186,7 +186,10 @@ mod formats_export {
         let meta: serde_json::Value =
             serde_json::from_slice(&std::fs::read(dir.join("iq_capture.sigmf-meta")).expect("m"))
                 .expect("meta json");
-        assert_eq!(meta, sigmf_meta_json(&json, "iq_capture.sigmf-data"));
+        let mut expected = sigmf_meta_json(&json, "iq_capture.sigmf-data");
+        assert!(!meta["annotations"].as_array().unwrap().is_empty());
+        expected["annotations"] = meta["annotations"].clone();
+        assert_eq!(meta, expected);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -234,5 +237,79 @@ mod formats_export {
         ]);
         assert_eq!(out.status.code(), Some(2));
         assert!(!dir.exists());
+    }
+}
+
+#[test]
+fn sigmf_annotations_bound_each_signal_in_time_and_frequency() {
+    use spectra_sim::formats::sigmf_annotations;
+    use spectra_sim::{run_sigint, Scenario, Waveform};
+
+    let load = |text: &str| -> Scenario { serde_json::from_str(text).unwrap() };
+    for text in [
+        include_str!("../examples/scenarios/sigint_urban.json"),
+        include_str!("../examples/scenarios/sigint_ofdm_qam.json"),
+    ] {
+        let mut scenario = load(text);
+        let run = run_sigint(&scenario).unwrap();
+        let capture = &run.simulation.capture;
+        let emitter = scenario.emitter(&run.simulation.truth.emitter_id).unwrap();
+        let boxes = sigmf_annotations(capture, emitter, &run.simulation.truth);
+        let lengths: u64 = boxes
+            .iter()
+            .map(|b| b["core:sample_count"].as_u64().unwrap())
+            .sum();
+        if matches!(emitter.waveform, Waveform::PulseTrain { .. }) {
+            assert!(boxes.len() > 1 && lengths < capture.samples.len() as u64);
+        } else {
+            assert_eq!(boxes.len(), 1);
+            assert_eq!(lengths, capture.samples.len() as u64);
+        }
+
+        // Most of the capture energy falls between the two frequency edges.
+        let n = capture.samples.len();
+        let low = boxes[0]["core:freq_lower_edge"].as_f64().unwrap();
+        let high = boxes[0]["core:freq_upper_edge"].as_f64().unwrap();
+        assert!(low < high);
+        let (mut inside, mut total) = (0.0_f64, 0.0_f64);
+        for bin in 0..n {
+            let step = std::f64::consts::TAU * bin as f64 / n as f64;
+            let (mut re, mut im) = (0.0_f64, 0.0_f64);
+            for (index, sample) in capture.samples.iter().enumerate() {
+                let (sin, cos) = (step * index as f64).sin_cos();
+                re += f64::from(sample.i) * cos + f64::from(sample.q) * sin;
+                im += f64::from(sample.q) * cos - f64::from(sample.i) * sin;
+            }
+            let signed = if bin < n / 2 {
+                bin
+            } else {
+                bin.wrapping_sub(n)
+            } as isize;
+            let hz =
+                capture.center_frequency_hz + signed as f64 * capture.sample_rate_hz / n as f64;
+            let power = re * re + im * im;
+            total += power;
+            if hz >= low && hz <= high {
+                inside += power;
+            }
+        }
+        assert!(inside / total > 0.8, "only {} inside", inside / total);
+
+        // A pulse train gives one box per pulse, holding exactly its samples.
+        scenario.emitters[0].waveform = Waveform::PulseTrain {
+            offset_hz: 0.0,
+            pulse_repetition_hz: capture.sample_rate_hz / 100.0,
+            duty_cycle: 0.245,
+        };
+        let emitter = scenario.emitter(&run.simulation.truth.emitter_id).unwrap();
+        let boxes = sigmf_annotations(capture, emitter, &run.simulation.truth);
+        assert_eq!(boxes.len(), n.div_ceil(100));
+        // Rounding of the gate can move a pulse edge by one sample.
+        for (pulse, item) in boxes.iter().enumerate() {
+            let start = item["core:sample_start"].as_u64().unwrap() as usize;
+            let length = item["core:sample_count"].as_u64().unwrap() as usize;
+            assert!(start.abs_diff(pulse * 100) <= 1);
+            assert!(length.abs_diff(25.min(n - pulse * 100)) <= 1);
+        }
     }
 }

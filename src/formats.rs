@@ -5,7 +5,8 @@
 
 use serde_json::{json, Value};
 
-use crate::rf::IqCaptureOut;
+use crate::rf::{IqCaptureOut, SigintTruth};
+use crate::world::{Emitter, Waveform};
 
 const NPY_MAGIC: &[u8] = b"\x93NUMPY\x01\x00";
 /// NPY 1.0 pads magic (8) + header length field (2) + header to a multiple of this.
@@ -48,6 +49,109 @@ pub fn iq_to_npy_bytes(capture: &IqCaptureOut) -> Vec<u8> {
 /// Serializes the capture as a SigMF `cf32_le` dataset (`.sigmf-data`).
 pub fn sigmf_data_bytes(capture: &IqCaptureOut) -> Vec<u8> {
     iq_payload(capture)
+}
+
+/// Lowest and highest baseband frequency the waveform occupies around
+/// `shift_hz`, before clipping to the captured band.
+fn occupied_edges_hz(waveform: &Waveform, shift_hz: f64, resolution_hz: f64) -> (f64, f64) {
+    match *waveform {
+        // A tone has no width: one DFT bin of the capture.
+        Waveform::ContinuousTone { offset_hz } => (
+            offset_hz + shift_hz - 0.5 * resolution_hz,
+            offset_hz + shift_hz + 0.5 * resolution_hz,
+        ),
+        // Main lobe of the pulse spectrum: first nulls at plus and minus 1/tau.
+        Waveform::PulseTrain {
+            offset_hz,
+            pulse_repetition_hz,
+            duty_cycle,
+        } => {
+            let half_hz = pulse_repetition_hz / duty_cycle;
+            (
+                offset_hz + shift_hz - half_hz,
+                offset_hz + shift_hz + half_hz,
+            )
+        }
+        Waveform::Ofdm {
+            subcarriers,
+            subcarrier_spacing_hz,
+        } => {
+            let half_hz = 0.5 * subcarriers as f64 * subcarrier_spacing_hz;
+            (shift_hz - half_hz, shift_hz + half_hz)
+        }
+        // Subcarriers run from -floor(N/2) to N - 1 - floor(N/2).
+        Waveform::OfdmQam {
+            subcarriers,
+            subcarrier_spacing_hz,
+            ..
+        } => {
+            let first = -((subcarriers / 2) as f64);
+            (
+                shift_hz + (first - 0.5) * subcarrier_spacing_hz,
+                shift_hz + (first + subcarriers as f64 - 0.5) * subcarrier_spacing_hz,
+            )
+        }
+    }
+}
+
+/// SigMF annotations of a single-emitter capture: one time-frequency box per
+/// pulse of a pulse train, otherwise one box over the whole capture, ordered by
+/// `core:sample_start`. Frequency edges are radio frequencies, clipped to the
+/// captured band.
+pub fn sigmf_annotations(
+    capture: &IqCaptureOut,
+    emitter: &Emitter,
+    truth: &SigintTruth,
+) -> Vec<Value> {
+    let count = capture.samples.len();
+    if count == 0 {
+        return Vec::new();
+    }
+    let shift_hz = truth.doppler_hz + truth.oscillator_offset_hz;
+    let half_band_hz = 0.5 * capture.sample_rate_hz;
+    let (low, high) = occupied_edges_hz(
+        &emitter.waveform,
+        shift_hz,
+        capture.sample_rate_hz / count as f64,
+    );
+    let low_hz = capture.center_frequency_hz + low.max(-half_band_hz);
+    let high_hz = capture.center_frequency_hz + high.min(half_band_hz);
+
+    // Runs of samples in which the emitter transmits, as (start, length).
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    if let Waveform::PulseTrain {
+        pulse_repetition_hz,
+        duty_cycle,
+        ..
+    } = emitter.waveform
+    {
+        let mut period = f64::NAN;
+        for index in 0..count {
+            // Same gate as the sample generator.
+            let cycles = index as f64 / capture.sample_rate_hz * pulse_repetition_hz;
+            if cycles.fract() <= duty_cycle {
+                match runs.last_mut() {
+                    Some(run) if period == cycles.floor() && run.0 + run.1 == index => run.1 += 1,
+                    _ => runs.push((index, 1)),
+                }
+                period = cycles.floor();
+            }
+        }
+    } else {
+        runs.push((0, count));
+    }
+
+    runs.into_iter()
+        .map(|(start, length)| {
+            json!({
+                "core:sample_start": start,
+                "core:sample_count": length,
+                "core:freq_lower_edge": low_hz,
+                "core:freq_upper_edge": high_hz,
+                "core:label": emitter.id
+            })
+        })
+        .collect()
 }
 
 /// Builds the SigMF metadata (`.sigmf-meta`) for the dataset stored in
