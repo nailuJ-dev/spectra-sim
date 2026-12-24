@@ -6,7 +6,10 @@ use spectra_sim::report::scenario_validity_ledger;
 use spectra_sim::viz::{
     constellation_svg, reassigned_spectrogram_svg, spectrogram_svg, spectrum_svg,
 };
-use spectra_sim::{run_coverage, run_cuas, run_scene, run_sigint, Result, Scenario, SimError};
+use spectra_sim::{
+    buildings_from_geojson, run_coverage, run_cuas, run_scene, run_sigint, BuildingMaterial,
+    Result, Scenario, SimError,
+};
 
 use super::http::Request;
 use crate::cli::examples;
@@ -16,6 +19,8 @@ const MAX_STUDIO_SAMPLES: usize = 1 << 20;
 const FFT_LEN: usize = 256;
 /// Longest scene for which a spectrum is drawn at every step.
 const MAX_STUDIO_SPECTRA: usize = 200;
+/// Height given to imported buildings without one.
+const DEFAULT_BUILDING_HEIGHT_M: f64 = 6.0;
 const MAX_STUDIO_POINTS: usize = 40_000;
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
@@ -120,11 +125,46 @@ pub fn handle(request: &Request, port: u16) -> Response {
             Ok(value) => json_response(200, &value),
             Err(error) => error_response(400, &error.to_string()),
         },
-        (_, "/" | "/app.js" | "/style.css" | "/api/run" | "/api/examples") => {
+        ("POST", "/api/buildings") => match import_buildings(&request.body) {
+            Ok(value) => json_response(200, &value),
+            Err(error) => error_response(400, &error.to_string()),
+        },
+        (_, "/" | "/app.js" | "/style.css" | "/api/run" | "/api/buildings" | "/api/examples") => {
             error_response(405, "method not allowed")
         }
         _ => error_response(404, "not found"),
     }
+}
+
+/// Puts the buildings of a GeoJSON file into a scenario, so that they enter
+/// the results.
+fn import_buildings(body: &[u8]) -> Result<Value> {
+    #[derive(serde::Deserialize)]
+    struct Request {
+        scenario: Scenario,
+        geojson: String,
+    }
+    let Request {
+        mut scenario,
+        geojson,
+    } = serde_json::from_slice(body)?;
+    let imported = buildings_from_geojson(
+        &scenario.origin,
+        &geojson,
+        DEFAULT_BUILDING_HEIGHT_M,
+        BuildingMaterial::Concrete,
+    )?;
+    let count = imported.buildings.len();
+    scenario.buildings = imported.buildings;
+    let counted = scenario.use_obstacles();
+    scenario.validate()?;
+    Ok(json!({
+        "scenario": scenario,
+        "buildings": count,
+        "default_heights": imported.default_heights,
+        "skipped": imported.skipped,
+        "counted": counted,
+    }))
 }
 
 /// Runs every job the scenario declares.

@@ -37,6 +37,8 @@ function objects() {
 
 function mapScene() {
   return {
+    buildings: (Array.isArray(scenario?.buildings) ? scenario.buildings : [])
+      .filter((b) => Array.isArray(b?.footprint_enu_m)),
     origin: Number.isFinite(scenario?.origin?.latitude_deg) &&
             Number.isFinite(scenario?.origin?.longitude_deg) ? scenario.origin : null,
     objects: objects().map(({ group, index, item }) => {
@@ -209,6 +211,20 @@ function clearCoverage() {
   map?.setCoverage(null);
 }
 
+// What stands between the two ends of a link in this computation.
+function obstacleNote(used) {
+  const buildings = used.buildings?.length ?? 0;
+  const counted = `${buildings} scenario building${buildings === 1 ? "" : "s"}`;
+  switch (used.propagation?.kind) {
+    case "buildings":
+      return `Obstacles: ${counted}${used.terrain ? " and terrain" : ", flat ground"}.`;
+    case "itm":
+      return `Obstacles: terrain (ITM)${buildings ? "; buildings are ignored" : ""}.`;
+    default:
+      return `No obstacles: the ${used.propagation?.kind} model ignores buildings and terrain.`;
+  }
+}
+
 // The coverage is drawn on the map; the panel holds its settings.
 function showCoverage(out, result, used) {
   const spec = used.coverage;
@@ -254,7 +270,8 @@ function showCoverage(out, result, used) {
       element("strong", spec.emitter_id
         ? `Reception of ${spec.receiver_id}` : "Emission coverage"),
       element("span", `${title}, ${format(result.heights_m[Number(level.value)])} m`),
-      bar, element("span", `${format(Math.round(low))} to ${format(Math.round(high))}`));
+      bar, element("span", `${format(Math.round(low))} to ${format(Math.round(high))}`),
+      element("small", obstacleNote(used)));
     $("legend").hidden = false;
     map?.setCoverage({
       grid: { west: spec.west_m, south: spec.south_m, spacing: spec.spacing_m,
@@ -264,7 +281,6 @@ function showCoverage(out, result, used) {
       layer: Number(level.value),
       threshold: Number(threshold.value),
       color: (v) => rampColor((v - low) / Math.max(high - low, 1e-9)),
-      buildings: used.buildings,
     }, first);
     first = false;
   };
@@ -462,11 +478,19 @@ $("buildings").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   try {
-    map?.setBuildings(StudioMap.parseBuildings(await file.text()));
-    setStatus(`Showing ${file.name}`);
+    const result = await api("/api/buildings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenario: JSON.parse($("json").value), geojson: await file.text() }),
+    });
+    load(JSON.stringify(result.scenario));
+    setStatus(`${result.buildings} buildings from ${file.name} added to the scenario` +
+      (result.default_heights ? `, ${result.default_heights} with a 6 m default height` : "") +
+      (result.counted ? "" : ". Its propagation model ignores them"));
   } catch (error) {
     setStatus(`${file.name}: ${error.message}`, true);
   }
+  event.target.value = "";
 });
 window.addEventListener("resize", () => map?.resize());
 startMap();

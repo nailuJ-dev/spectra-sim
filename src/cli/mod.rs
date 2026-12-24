@@ -6,6 +6,7 @@ mod examples;
 mod import_cmd;
 mod io;
 mod micro_cmd;
+mod obstacle_cmd;
 mod plot_cmd;
 mod replay_cmd;
 #[cfg(feature = "schema")]
@@ -74,6 +75,27 @@ pub enum ExtraFormat {
     Npy,
     /// SigMF `.sigmf-data` + `.sigmf-meta` (`cf32_le`).
     Sigmf,
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum MaterialArg {
+    Concrete,
+    Brick,
+    Glass,
+    Wood,
+    Metal,
+}
+
+impl From<MaterialArg> for spectra_sim::BuildingMaterial {
+    fn from(value: MaterialArg) -> Self {
+        match value {
+            MaterialArg::Concrete => Self::Concrete,
+            MaterialArg::Brick => Self::Brick,
+            MaterialArg::Glass => Self::Glass,
+            MaterialArg::Wood => Self::Wood,
+            MaterialArg::Metal => Self::Metal,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -150,6 +172,30 @@ enum Command {
         template: Option<String>,
         /// Scenario file to write.
         #[arg(long, default_value = "artifacts/tracks.json")]
+        out: PathBuf,
+    },
+    /// Add building footprints (GeoJSON, longitude and latitude) to a scenario.
+    ImportBuildings {
+        geojson: PathBuf,
+        #[arg(long)]
+        scenario: PathBuf,
+        /// Height of the buildings that give none, in metres.
+        #[arg(long, default_value_t = 6.0)]
+        default_height: f64,
+        #[arg(long, value_enum, default_value = "concrete")]
+        material: MaterialArg,
+        #[arg(long, default_value = "artifacts/obstacles.json")]
+        out: PathBuf,
+    },
+    /// Add ground heights (ESRI ASCII grid, longitude and latitude) to a scenario.
+    ImportTerrain {
+        grid: PathBuf,
+        #[arg(long)]
+        scenario: PathBuf,
+        /// Distance between the posts of the local grid, in metres.
+        #[arg(long, default_value_t = 30.0)]
+        spacing: f64,
+        #[arg(long, default_value = "artifacts/obstacles.json")]
         out: PathBuf,
     },
     /// Apply domain randomization to a scenario.
@@ -316,6 +362,19 @@ fn dispatch(command: Command) -> Result<()> {
         Command::Scene { scenario, out } => cmd_scene(&scenario, &out),
         Command::Coverage { scenario, out } => coverage_cmd::run(&scenario, &out),
         Command::MicroDoppler { config, out } => micro_cmd::run(&config, &out),
+        Command::ImportBuildings {
+            geojson,
+            scenario,
+            default_height,
+            material,
+            out,
+        } => obstacle_cmd::buildings(&geojson, &scenario, default_height, material.into(), &out),
+        Command::ImportTerrain {
+            grid,
+            scenario,
+            spacing,
+            out,
+        } => obstacle_cmd::terrain(&grid, &scenario, spacing, &out),
         Command::ImportTracks {
             csv,
             scenario,

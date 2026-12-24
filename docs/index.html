@@ -139,6 +139,8 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>coverage &lt;scenario&gt;</code></td><td>Coverage map of the <code>coverage</code> block</td><td><code>--out</code> (<code>artifacts/coverage</code>)</td></tr>
 <tr><td><code>micro-doppler &lt;config&gt;</code></td><td>Echo of a rotor drone or a bird over one dwell</td><td><code>--out</code> (<code>artifacts/micro-doppler</code>)</td></tr>
 <tr><td><code>import-tracks &lt;csv&gt;</code></td><td>Recorded ADS-B or Remote ID positions to a scene scenario</td><td><code>--scenario</code>, <code>--source adsb|remote-id</code>, <code>--template</code>, <code>--out</code> (<code>artifacts/tracks.json</code>)</td></tr>
+<tr><td><code>import-buildings &lt;geojson&gt;</code></td><td>Building footprints into a scenario</td><td><code>--scenario</code>, <code>--default-height</code> (6 m), <code>--material</code>, <code>--out</code> (<code>artifacts/obstacles.json</code>)</td></tr>
+<tr><td><code>import-terrain &lt;asc&gt;</code></td><td>Ground heights into a scenario</td><td><code>--scenario</code>, <code>--spacing</code> (30 m), <code>--out</code> (<code>artifacts/obstacles.json</code>)</td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
@@ -197,7 +199,8 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <p><code>"propagation": {"kind": "buildings", "polarization": "vertical", "reflections": true}</code> uses <code>buildings</code>, a list of vertical prisms (<code>footprint_enu_m</code>, <code>height_m</code>, <code>material</code>: <code>concrete</code>, <code>brick</code>, <code>glass</code>, <code>wood</code>, <code>metal</code>) on flat ground at z = 0. Roof diffraction follows the Bullington construction of ITU-R P.526 with the knife-edge loss</p>
 <pre class="eq"><code>J(v) = 6.9 + 20 log10(sqrt((v − 0.1)² + 1) + v − 0.1) for v &gt; −0.78, else 0
 L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
-<p>Each visible wall adds one specular ray with the Fresnel coefficient of its ITU-R P.2040 material. There is no ground reflection, no path around or through a building, and no terrain. See the <code>cuas_uav_urban</code> example.</p>
+<p>Each visible wall adds one specular ray with the Fresnel coefficient of its ITU-R P.2040 material. With a <code>terrain</code> grid, the ground profile below the link diffracts too, the buildings stand on the mean ground below their corners, and every obstacle is raised by the bulge of an effective Earth of radius 4/3 × 6371 km; without one the ground is flat at z = 0 and does not obstruct. There is no ground reflection and no path around or through a building. See the <code>cuas_uav_urban</code> and <code>coverage_terrain</code> examples.</p>
+<p>Real obstacles are added with <code>import-buildings</code> (GeoJSON polygons in longitude and latitude; height from <code>height</code>, else <code>building:levels</code> × 3 m, else a default) and <code>import-terrain</code> (ESRI ASCII grid in longitude and latitude, in the vertical datum of <code>origin.altitude_m</code>). The buildings and relief of the Studio background are not part of the calculation.</p>
 
 <h3>Scenes over time</h3>
 <p><code>scene</code> samples the scenario every <code>step_s</code> from 0 to <code>duration_s</code> (at most 10,000 steps and 200,000 links and measurements). <code>trajectories</code> give waypoints for an emitter, receiver or target, joined by straight segments at constant speed; a moving object heads along its track. Objects without a trajectory keep their initial velocity. <code>radar</code> lists the receivers that measure every target as monostatic radars.</p>
@@ -534,7 +537,7 @@ cargo test --all-targets --all-features</code></pre>
 <p>Each <code>sigint</code> and <code>cuas</code> run writes <code>validity_report.md</code>, listing the models the scenario exercises with their maturity, reference and caveats. The overall quality is the worst of <code>VALIDATED</code>, <code>VALIDATED_WITH_WARNINGS</code>, <code>EXTRAPOLATED</code>, <code>EXPERIMENTAL</code> and <code>INVALID</code>. Maturity describes documented assumptions, not a measurement campaign.</p>
 <p>Current limits:</p>
 <ul>
-<li>Terrain is used only by the <code>itm</code> model, whose validated paths are longer than 1 km. Other models assume flat ground. Buildings are used only by the <code>buildings</code> model.</li>
+<li>Terrain is used by the <code>itm</code> model, whose validated paths are longer than 1 km, and by the <code>buildings</code> model, which treats it as diffraction obstacles only. Other models assume flat ground. Buildings are used only by the <code>buildings</code> model.</li>
 <li>Multipath in a capture is static and flat across the band.</li>
 <li>The OFDM waveform has no data modulation and no cyclic prefix.</li>
 <li>The radar cross-section has no aspect or frequency dependence.</li>

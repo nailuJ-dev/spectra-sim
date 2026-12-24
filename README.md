@@ -45,7 +45,7 @@ spectra-sim studio --port 0     # pick a free port
 ![Spectra Studio showing the counter-UAS drone scenario on the 3D map](docs/images/spectra-studio.png)
 
 * Load an embedded example or a scenario file, edit the JSON, and drag emitters, receivers and targets on the map.
-* Switch between a plan view and a 3D view with relief and buildings, and overlay your own building footprints from a GeoJSON file.
+* Switch between a plan view and a 3D view with relief and buildings, and add your own building footprints from a GeoJSON file to the scenario.
 * Run the `sigint_job` and `cuas_job` of the scenario: signal truth, constellation, spectrum and spectrogram, or the radar measurement next to the truth.
 * Read the validity report of the models the scenario uses, and save the edited scenario.
 
@@ -53,7 +53,7 @@ The page calls the same library functions as the command line. The server listen
 
 The map uses [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause, shipped with the program) and needs WebGL 2. While **Online background** is ticked, the browser downloads streets and buildings from [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data) and elevations from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), so those services see the area you look at. Untick it for sensitive locations or offline use: a metric grid replaces the background and nothing is loaded from the internet.
 
-The background, relief and buildings are for orientation only. They do not change the simulated propagation. In the 3D view objects are drawn on the ground; their height is written in their label.
+The buildings and relief of the online background are for orientation only: the simulation uses the `buildings` and `terrain` of the scenario (see [Real obstacles](#real-obstacles)). In the 3D view objects are drawn on the ground; their height is written in their label.
 
 ### Formats
 
@@ -158,6 +158,23 @@ spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json,
 ### Spectrograms
 
 `plot` and Spectra Studio draw a calibrated spectrogram (Hann window, power spectral density in dBFS/Hz, frequency offset from the carrier, window-centre times, peaks kept when cells are merged) and a reassigned spectrogram, which locates isolated tones, pulse edges and chirps more sharply than the window resolution. The window still limits how close two components can be and be told apart.
+### Real obstacles
+
+To have the buildings and relief you see on the map enter the results, add them to the scenario.
+
+```bash
+spectra-sim examples show coverage_urban > base.json
+spectra-sim import-buildings examples/obstacles/buildings_synthetic.geojson --scenario base.json --out built.json
+spectra-sim import-terrain examples/obstacles/ground_synthetic.asc --scenario built.json --spacing 10 --out site.json
+spectra-sim coverage site.json --out out/site
+```
+
+* `import-buildings` reads GeoJSON polygons in longitude and latitude, such as an OpenStreetMap export. The height comes from `height` (metres), else `building:levels` x 3 m, else `--default-height` (6 m). Holes are ignored. The buildings of the scenario are replaced.
+* `import-terrain` reads an ESRI ASCII grid in longitude and latitude, such as an SRTM or Copernicus tile converted with `gdal_translate -of AAIGrid`, and resamples the area of the scenario. `origin.altitude_m` must use the same vertical datum as the file.
+* A scenario in free space or two-ray propagation switches to the `buildings` model, which covers both. `itm` uses the terrain only.
+* Spectra Studio adds a loaded GeoJSON file to the scenario, and the map legend says which obstacles the coverage accounts for.
+* The sample files are synthetic.
+
 ### Recorded ADS-B and Remote ID tracks
 
 `import-tracks` turns decoded positions into scene targets, so a scenario's sensors observe real flights.
@@ -187,7 +204,7 @@ spectra-sim scene tracks.json --out out/tracks
 
 `"propagation": {"kind": "buildings", "polarization": "vertical", "reflections": true}` uses the `buildings` list of the scenario: vertical prisms with `footprint_enu_m`, `height_m` and `material` (`concrete`, `brick`, `glass`, `wood`, `metal`). Each link gets diffraction over the roofs (Bullington construction of ITU-R P.526) and one reflection off each visible wall (ITU-R P.2040 materials), summed with their phases. `spectra-sim examples show cuas_uav_urban` prints a complete scenario.
 
-Limits: flat ground at z = 0, the `terrain` grid is not used, no ground reflection, no path around or through a building, and no second order reflection. Antenna patterns use the direct direction only.
+With a `terrain` grid the ground profile below the link diffracts too and the buildings stand on it; without one the ground is flat at z = 0 and does not obstruct. Limits: no ground reflection, no path around or through a building, and no second order reflection. Antenna patterns use the direct direction only.
 
 ITM is not intended for paths shorter than 1 km or for very close horizons. The validity report repeats its warnings, so read it before using a result.
 

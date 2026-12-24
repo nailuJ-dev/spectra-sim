@@ -35,7 +35,12 @@ fn invalid(message: impl std::fmt::Display) -> SimError {
 }
 
 /// East-North-Up position of a WGS 84 point (height above the ellipsoid).
-fn to_enu(origin: &Origin, latitude_deg: f64, longitude_deg: f64, height_m: f64) -> Vec3 {
+pub(crate) fn to_enu(
+    origin: &Origin,
+    latitude_deg: f64,
+    longitude_deg: f64,
+    height_m: f64,
+) -> Vec3 {
     let station = GeodeticPosition {
         latitude_rad: origin.latitude_deg.to_radians(),
         longitude_rad: origin.longitude_deg.to_radians(),

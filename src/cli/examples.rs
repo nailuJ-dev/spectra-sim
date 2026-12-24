@@ -33,6 +33,10 @@ pub const EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../examples/scenarios/cuas_ship_ais.json"),
     ),
     (
+        "coverage_terrain",
+        include_str!("../../examples/scenarios/coverage_terrain.json"),
+    ),
+    (
         "cuas_uav_terrain",
         include_str!("../../examples/scenarios/cuas_uav_terrain.json"),
     ),
@@ -111,7 +115,7 @@ mod tests {
 
     #[test]
     fn embedded_examples_all_validate() {
-        assert_eq!(EMBEDDED.len(), 16);
+        assert_eq!(EMBEDDED.len(), 17);
         for (name, contents) in EMBEDDED {
             if *name == "randomization" {
                 let parsed: std::result::Result<DomainRandomization, _> =

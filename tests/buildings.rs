@@ -2,7 +2,7 @@
 
 use spectra_sim::{
     run_cuas, scenario_validity_ledger, Building, BuildingMaterial, ItmPolarization,
-    PropagationModel, Scenario, Vec3,
+    PropagationModel, Scenario, TerrainGrid, Vec3,
 };
 
 fn scenario(buildings: Vec<Building>, reflections: bool) -> Scenario {
@@ -127,4 +127,61 @@ fn extrapolated_materials_are_reported() {
         .issues()
         .iter()
         .any(|issue| issue.message.contains("extrapolated")));
+}
+
+/// Ground of `scenario` as a grid of 10 m posts around the link, at `height`
+/// metres above the origin altitude as a function of the East coordinate.
+fn with_ground(mut scenario: Scenario, height: impl Fn(f64) -> f64) -> Scenario {
+    let (columns, rows) = (31, 11);
+    let elevations_m = (0..rows)
+        .flat_map(|_| 0..columns)
+        .map(|i| scenario.origin.altitude_m + height(-50.0 + 10.0 * i as f64))
+        .collect();
+    scenario.terrain = Some(TerrainGrid {
+        west_m: -50.0,
+        south_m: -50.0,
+        spacing_m: 10.0,
+        columns,
+        rows,
+        elevations_m,
+    });
+    scenario
+}
+
+#[test]
+fn a_ridge_diffracts_like_a_knife_edge() {
+    let flat = with_ground(scenario(Vec::new(), false), |_| 0.0);
+    let ends = (point(0.0, 0.0, 10.0), point(200.0, 0.0, 10.0));
+    assert!(loss_db(&flat, ends.0, ends.1, 2.4e9).abs() < 1e-9);
+
+    // A crest 25 m high at mid path: P.526 eq. 31 and clause 4.5.1.
+    let ridge = with_ground(scenario(Vec::new(), false), |x| {
+        (25.0 - 2.5 * (x - 100.0).abs()).max(0.0)
+    });
+    let lambda = 299_792_458.0 / 2.4e9;
+    let v: f64 = 15.0 * (2.0 * 200.0 / (lambda * 100.0 * 100.0_f64)).sqrt();
+    let edge = 6.9 + 20.0 * (((v - 0.1).powi(2) + 1.0).sqrt() + v - 0.1).log10();
+    let expected = edge + (1.0 - (-edge / 6.0).exp()) * (10.0 + 0.02 * 0.2);
+    let loss = loss_db(&ridge, ends.0, ends.1, 2.4e9);
+    assert!((loss - expected).abs() < 0.05, "{loss} {expected}");
+}
+
+#[test]
+fn buildings_stand_on_the_terrain() {
+    let block = || vec![block(90.0, -20.0, 110.0, 20.0, 25.0)];
+    let flat = scenario(block(), true);
+    let raised = with_ground(scenario(block(), true), |_| 50.0);
+    let expected = loss_db(&flat, point(0.0, 0.0, 10.0), point(200.0, 0.0, 10.0), 2.4e9);
+    let loss = loss_db(
+        &raised,
+        point(0.0, 0.0, 60.0),
+        point(200.0, 0.0, 60.0),
+        2.4e9,
+    );
+    assert!(expected > 20.0);
+    assert!((loss - expected).abs() < 0.05, "{loss} {expected}");
+    // Under the raised ground is not a place for an antenna.
+    assert!(raised
+        .link_propagation(point(0.0, 0.0, 10.0), point(200.0, 0.0, 60.0), 2.4e9)
+        .is_err());
 }

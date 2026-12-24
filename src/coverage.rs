@@ -7,12 +7,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::buildings::inside_building;
 use crate::export::enu_to_geo;
 use crate::scene::{band_overlap, budget};
 use crate::{
-    db_to_linear, linear_to_db, thermal_noise_dbm, Emitter, PropagationModel, Receiver, Result,
-    Scenario, SimError, Vec3,
+    db_to_linear, linear_to_db, thermal_noise_dbm, Building, Emitter, PropagationModel, Receiver,
+    Result, Scenario, SimError, Vec3,
 };
 
 const MAX_EVALUATIONS: usize = 200_000;
@@ -165,11 +164,16 @@ impl CoverageSpec {
 
 /// Whether the map has no value at a position whose link starts or ends at
 /// `other`.
-fn hidden(scenario: &Scenario, position: Vec3, other: Vec3) -> bool {
-    other.sub_vec(position).norm() < 1.0
+fn hidden(
+    scenario: &Scenario,
+    buildings: &[Building],
+    position: Vec3,
+    other: Vec3,
+) -> Result<bool> {
+    Ok(other.sub_vec(position).norm() < 1.0
         // Indoor reception is not modelled.
         || (matches!(scenario.propagation, PropagationModel::Buildings { .. })
-            && inside_building(&scenario.buildings, position))
+            && scenario.indoors(buildings, position)?))
 }
 
 /// Power received at the point from the best emitter, and the point values.
@@ -246,6 +250,10 @@ pub fn run_coverage(scenario: &Scenario) -> Result<CoverageMap> {
         }
         None => None,
     };
+    let buildings = match &scenario.terrain {
+        Some(terrain) => scenario.buildings_on(terrain)?,
+        None => scenario.buildings.clone(),
+    };
     let heights_m = spec.heights_m();
     let mut points = Vec::with_capacity(spec.columns * spec.rows * heights_m.len());
     for &height_m in &heights_m {
@@ -254,7 +262,12 @@ pub fn run_coverage(scenario: &Scenario) -> Result<CoverageMap> {
                 let position = spec.position(scenario, column, row, height_m)?;
                 points.push(match &mut moved {
                     Some((index, emitter, powers)) => {
-                        if hidden(scenario, position, receiver.state.position_enu_m) {
+                        if hidden(
+                            scenario,
+                            &buildings,
+                            position,
+                            receiver.state.position_enu_m,
+                        )? {
                             None
                         } else {
                             emitter.state.position_enu_m = position;
@@ -263,11 +276,11 @@ pub fn run_coverage(scenario: &Scenario) -> Result<CoverageMap> {
                         }
                     }
                     None => {
-                        if scenario
-                            .emitters
-                            .iter()
-                            .any(|e| hidden(scenario, position, e.state.position_enu_m))
-                        {
+                        let mut skip = false;
+                        for e in &scenario.emitters {
+                            skip |= hidden(scenario, &buildings, position, e.state.position_enu_m)?;
+                        }
+                        if skip {
                             None
                         } else {
                             receiver.state.position_enu_m = position;

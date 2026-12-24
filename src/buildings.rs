@@ -1,8 +1,11 @@
 //! Buildings around a link: diffraction over the roofs and reflection off the
 //! walls.
 //!
-//! * Flat ground at `z = 0` of the scenario ENU frame. A building is a vertical
-//!   prism over a polygon footprint.
+//! * The ground is the scenario terrain grid, or the plane `z = 0` without one.
+//!   A building is a vertical prism over a polygon footprint.
+//! * With terrain, heights are altitudes: the ground profile below the link and
+//!   the roofs are obstacles of one diffraction construction, raised by the
+//!   bulge of an effective Earth of radius 4/3 x 6371 km.
 //! * Diffraction over the roofs in the vertical plane of the link, with the
 //!   Bullington construction of ITU-R P.526-16 clause 4.5.1. Paths around the
 //!   sides of a building and through it are not modelled.
@@ -16,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::validity::ValidityIssue;
 use crate::{
     fresnel_coefficients, wavelength_m, Complex64, MaterialProperties, Polarization, Result,
-    SimError, ValidityLedger, Vec3,
+    SimError, TerrainGrid, ValidityLedger, Vec3,
 };
 
 /// Largest number of buildings in a scenario.
@@ -140,6 +143,37 @@ fn crossing(p: [f64; 2], q: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<(f64, 
     Some((t, u))
 }
 
+/// Effective Earth radius in metres for median refraction (k = 4/3).
+const EFFECTIVE_EARTH_RADIUS_M: f64 = 4.0 / 3.0 * 6_371_000.0;
+
+/// Height that the curved Earth adds to an obstacle `d` metres along a path of
+/// `length` metres.
+fn earth_bulge_m(d: f64, length: f64) -> f64 {
+    d * (length - d) / (2.0 * EFFECTIVE_EARTH_RADIUS_M)
+}
+
+/// Ground below links, as altitudes.
+pub(crate) struct Ground<'a>(pub(crate) &'a TerrainGrid);
+
+impl Ground<'_> {
+    /// Ground points strictly between the ends of a link, as `(distance from
+    /// its start, altitude plus Earth bulge)`.
+    fn edges(&self, from: Vec3, to: Vec3) -> Result<Vec<(f64, f64)>> {
+        if (to.x - from.x).hypot(to.y - from.y) <= 0.0 {
+            return Ok(Vec::new());
+        }
+        let profile = self.0.profile_of_checked(from, to)?;
+        let last = profile.elevations_m.len() - 1;
+        let length = profile.spacing_m * last as f64;
+        Ok((1..last)
+            .map(|k| {
+                let d = profile.spacing_m * k as f64;
+                (d, profile.elevations_m[k] + earth_bulge_m(d, length))
+            })
+            .collect())
+    }
+}
+
 /// Margin that keeps a ray end which lies on a wall from counting as a hit.
 const EDGE: f64 = 1.0e-9;
 
@@ -161,12 +195,34 @@ fn roof_edges(buildings: &[Building], from: Vec3, to: Vec3) -> (Vec<(f64, f64)>,
     (edges, length)
 }
 
-/// Whether a building cuts the straight segment.
-fn obstructed(buildings: &[Building], from: Vec3, to: Vec3) -> bool {
-    let (edges, length) = roof_edges(buildings, from, to);
-    edges
+/// Obstacles of the straight segment: roof edges and ground points.
+fn obstacle_edges(
+    buildings: &[Building],
+    ground: Option<&Ground>,
+    from: Vec3,
+    to: Vec3,
+) -> Result<(Vec<(f64, f64)>, f64)> {
+    let (mut edges, length) = roof_edges(buildings, from, to);
+    if let Some(ground) = ground {
+        for edge in &mut edges {
+            edge.1 += earth_bulge_m(edge.0, length);
+        }
+        edges.extend(ground.edges(from, to)?);
+    }
+    Ok((edges, length))
+}
+
+/// Whether a building or the ground cuts the straight segment.
+fn obstructed(
+    buildings: &[Building],
+    ground: Option<&Ground>,
+    from: Vec3,
+    to: Vec3,
+) -> Result<bool> {
+    let (edges, length) = obstacle_edges(buildings, ground, from, to)?;
+    Ok(edges
         .iter()
-        .any(|&(d, roof)| from.z + (to.z - from.z) * d / length < roof)
+        .any(|&(d, height)| from.z + (to.z - from.z) * d / length < height))
 }
 
 /// Single knife edge loss `J(v)` in dB (ITU-R P.526 eq. 31).
@@ -179,8 +235,7 @@ pub(crate) fn knife_edge_loss_db(v: f64) -> f64 {
 }
 
 /// Bullington diffraction loss in dB of ITU-R P.526 clause 4.5.1 for edges
-/// `(distance, height)` between terminals at heights `tx` and `rx`, on flat
-/// ground.
+/// `(distance, height)` between terminals at heights `tx` and `rx`.
 fn bullington_loss_db(edges: &[(f64, f64)], length: f64, tx: f64, rx: f64, lambda: f64) -> f64 {
     if edges.is_empty() {
         return 0.0;
@@ -223,12 +278,17 @@ pub(crate) fn inside_building(buildings: &[Building], point: Vec3) -> bool {
 }
 
 /// Checks that neither terminal is inside a building.
-fn check_terminals(buildings: &[Building], ends: [Vec3; 2]) -> Result<()> {
+fn check_terminals(buildings: &[Building], ground: Option<&Ground>, ends: [Vec3; 2]) -> Result<()> {
     for end in ends {
         if inside_building(buildings, end) {
             return Err(invalid("a terminal is inside a building"));
         }
-        if end.z < 0.0 {
+        let floor = match ground {
+            Some(ground) => ground.0.interpolate(end.x, end.y)?,
+            None => 0.0,
+        };
+        // A millimetre of tolerance for the frame conversions.
+        if end.z < floor - 1.0e-3 {
             return Err(invalid("a terminal is below the ground"));
         }
     }
@@ -238,6 +298,7 @@ fn check_terminals(buildings: &[Building], ends: [Vec3; 2]) -> Result<()> {
 /// Reflected rays as `(length, complex amplitude relative to the direct ray)`.
 fn wall_reflections(
     buildings: &[Building],
+    ground: Option<&Ground>,
     from: Vec3,
     to: Vec3,
     frequency_hz: f64,
@@ -283,8 +344,8 @@ fn wall_reflections(
             // The outer face only: the wall point must be on the building and
             // neither leg may pass through any building.
             if point.z > building.height_m
-                || obstructed(buildings, from, point)
-                || obstructed(buildings, point, to)
+                || obstructed(buildings, ground, from, point)?
+                || obstructed(buildings, ground, point, to)?
             {
                 continue;
             }
@@ -301,8 +362,10 @@ fn wall_reflections(
 }
 
 /// One-way loss relative to free space in dB of the link among `buildings`.
+/// With a ground, `z` of both ends and the building heights are altitudes.
 pub(crate) fn building_excess_loss_db(
     buildings: &[Building],
+    ground: Option<&Ground>,
     from: Vec3,
     to: Vec3,
     frequency_hz: f64,
@@ -310,9 +373,9 @@ pub(crate) fn building_excess_loss_db(
     reflections: bool,
 ) -> Result<f64> {
     let lambda = wavelength_m(frequency_hz)?;
-    check_terminals(buildings, [from, to])?;
+    check_terminals(buildings, ground, [from, to])?;
     let direct = from.distance(to);
-    let (edges, length) = roof_edges(buildings, from, to);
+    let (edges, length) = obstacle_edges(buildings, ground, from, to)?;
     let diffraction_db = if length > 0.0 {
         bullington_loss_db(&edges, length, from.z, to.z, lambda)
     } else {
@@ -321,7 +384,8 @@ pub(crate) fn building_excess_loss_db(
     let phase = |length: f64| -std::f64::consts::TAU * (length - direct) / lambda;
     let mut field = Complex64::new(10.0_f64.powf(-diffraction_db / 20.0), 0.0);
     if reflections {
-        for (path, amplitude) in wall_reflections(buildings, from, to, frequency_hz, polarization)?
+        for (path, amplitude) in
+            wall_reflections(buildings, ground, from, to, frequency_hz, polarization)?
         {
             field = field + amplitude * Complex64::from_polar(1.0, phase(path));
         }

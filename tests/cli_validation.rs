@@ -217,12 +217,12 @@ fn randomize_negative_seed_keeps_legacy_message() {
 }
 
 #[test]
-fn examples_list_has_sixteen_entries() {
+fn examples_list_has_seventeen_entries() {
     let output = run_cli(&["examples", "list"]);
     assert_eq!(output.status.code(), Some(0));
     let stdout = String::from_utf8_lossy(&output.stdout);
     let lines: Vec<&str> = stdout.lines().collect();
-    assert_eq!(lines.len(), 16, "stdout={stdout}");
+    assert_eq!(lines.len(), 17, "stdout={stdout}");
     assert!(lines.contains(&"sigint_urban"), "stdout={stdout}");
     let mut sorted = lines.clone();
     sorted.sort_unstable();
