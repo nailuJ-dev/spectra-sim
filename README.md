@@ -470,11 +470,9 @@ Adoption and external validation are the most valuable forms of support at this 
 
 ## About
 
-`spectra-sim` is developed as part of the open-source RF and electromagnetic sensing work initiated by **Anderion Systems**.
+`spectra-sim` is developed as part of the open-source RF and electromagnetic sensing work initiated by **Julian Buzaré**.
 
 The broader objective is to improve the software infrastructure available for machines that need to observe, model and understand the electromagnetic environment.
-
-**Anderion Systems** — https://anderion-systems.com
 
 ## License
 
