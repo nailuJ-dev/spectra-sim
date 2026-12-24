@@ -311,7 +311,7 @@ impl Catalog {
         let name = match waveform {
             Waveform::ContinuousTone { .. } => "waveform_continuous_tone",
             Waveform::PulseTrain { .. } => "waveform_pulse_train",
-            Waveform::Ofdm { .. } => "waveform_ofdm",
+            Waveform::Ofdm { .. } | Waveform::OfdmQam { .. } => "waveform_ofdm",
         };
         self.model(
             name,

@@ -75,7 +75,7 @@ The maintainer extended the scope on 2026-12-24. Each item is delivered as its o
 5. Radar detection: range-Doppler map, CFAR, probability of detection.
 6. Buildings from GeoJSON: single reflection and knife-edge diffraction.
 7. OFDM with QAM and cyclic prefix, bit error rate curves.
-8. Studies: interference, parameter sweeps, comparison with measurements, hashed reports.
+8. Studies: interference and parameter sweeps.
 
 ## Order of the next releases
 
@@ -85,6 +85,6 @@ Target users: drone detection, radio data for machine learning, radio coverage.
 |---|---|
 | 0.7.0 | 3GPP targets, ITM terrain and buildings in scenario calculations |
 | 0.8.0 | Common base: scenes with several objects over time, published releases, PyPI, Docker |
-| 0.9.0 | Coverage maps and annotated ground truth (SigMF, OFDM with QAM and cyclic prefix) |
-| 0.10.0 | Drone detection: CFAR, Pd/Pfa, site survey, sensor data sheets |
-| 1.0.0 | SAPIENT output and frozen interfaces; calibration on measurements as soon as some exist |
+| 0.9.0 | Coverage maps, OFDM with QAM and cyclic prefix, basic SigMF annotations |
+| 0.10.0 | Drone detection: micro-Doppler, CFAR, Pd/Pfa |
+| 1.0.0 | Stable public interfaces and complete documentation |

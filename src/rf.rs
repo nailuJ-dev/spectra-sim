@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     db_to_linear, effective_directional_gain_dbi, link_budget, thermal_noise_dbm, Complex64,
-    DeterministicRng, Emitter, Environment, PropagationModel, Receiver, Result, SimError, Waveform,
+    DeterministicRng, Emitter, Environment, OfdmSignal, PropagationModel, Receiver, Result,
+    SimError, Waveform,
 };
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -229,6 +230,11 @@ pub(crate) fn highest_frequency_hz(waveform: &Waveform, shift_hz: f64) -> f64 {
             subcarriers,
             subcarrier_spacing_hz,
         } => (*subcarriers as f64 - 1.0) / 2.0 * subcarrier_spacing_hz + shift_hz.abs(),
+        Waveform::OfdmQam {
+            subcarriers,
+            subcarrier_spacing_hz,
+            ..
+        } => (*subcarriers / 2) as f64 * subcarrier_spacing_hz + shift_hz.abs(),
     }
 }
 
@@ -257,12 +263,7 @@ pub(crate) fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) ->
             subcarriers,
             subcarrier_spacing_hz,
         } => {
-            let occupied = *subcarriers as f64 * *subcarrier_spacing_hz;
-            if occupied > bandwidth_hz * 1.25 {
-                return Err(SimError::InvalidArgument(
-                    "OFDM occupied bandwidth exceeds emitter bandwidth envelope".into(),
-                ));
-            }
+            check_occupied(*subcarriers, *subcarrier_spacing_hz, bandwidth_hz)?;
             let mut value = Complex64::ZERO;
             let center = (*subcarriers as f64 - 1.0) / 2.0;
             for k in 0..*subcarriers {
@@ -277,6 +278,23 @@ pub(crate) fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) ->
                     );
             }
             Ok(value.scale(1.0 / (*subcarriers as f64).sqrt()))
+        }
+        Waveform::OfdmQam {
+            subcarriers,
+            subcarrier_spacing_hz,
+            cyclic_prefix_fraction,
+            modulation,
+            data_seed,
+        } => {
+            check_occupied(*subcarriers, *subcarrier_spacing_hz, bandwidth_hz)?;
+            Ok(OfdmSignal {
+                subcarriers: *subcarriers,
+                subcarrier_spacing_hz: *subcarrier_spacing_hz,
+                cyclic_prefix_fraction: *cyclic_prefix_fraction,
+                modulation: *modulation,
+                data_seed: *data_seed,
+            }
+            .sample(t))
         }
     }
 }
@@ -314,6 +332,15 @@ impl FrontEnd {
             q: quantize(q_raw, self.quant_max) as f32,
         }
     }
+}
+
+fn check_occupied(subcarriers: usize, spacing_hz: f64, bandwidth_hz: f64) -> Result<()> {
+    if subcarriers as f64 * spacing_hz > bandwidth_hz * 1.25 {
+        return Err(SimError::InvalidArgument(
+            "OFDM occupied bandwidth exceeds emitter bandwidth envelope".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn quantize(value: f64, quant_max: f64) -> f64 {

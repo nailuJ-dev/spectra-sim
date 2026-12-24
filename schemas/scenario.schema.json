@@ -452,6 +452,16 @@
       ],
       "type": "object"
     },
+    "Modulation": {
+      "enum": [
+        "bpsk",
+        "qpsk",
+        "qam16",
+        "qam64",
+        "qam256"
+      ],
+      "type": "string"
+    },
     "Origin": {
       "additionalProperties": false,
       "properties": {
@@ -1212,6 +1222,49 @@
           },
           "required": [
             "kind",
+            "subcarrier_spacing_hz",
+            "subcarriers"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "CP-OFDM with random data on every subcarrier.",
+          "properties": {
+            "cyclic_prefix_fraction": {
+              "description": "Cyclic prefix divided by the useful symbol duration (NR normal prefix: 144 / 2048).",
+              "format": "double",
+              "type": "number"
+            },
+            "data_seed": {
+              "description": "Seed of the transmitted bits.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "kind": {
+              "enum": [
+                "ofdm_qam"
+              ],
+              "type": "string"
+            },
+            "modulation": {
+              "$ref": "#/definitions/Modulation"
+            },
+            "subcarrier_spacing_hz": {
+              "format": "double",
+              "type": "number"
+            },
+            "subcarriers": {
+              "format": "uint",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cyclic_prefix_fraction",
+            "data_seed",
+            "kind",
+            "modulation",
             "subcarrier_spacing_hz",
             "subcarriers"
           ],
