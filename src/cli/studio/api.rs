@@ -15,6 +15,11 @@ const FFT_LEN: usize = 256;
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
+const MAP_JS: &str = include_str!("ui/map.js");
+// MapLibre GL JS, see `ui/vendor/README.txt`.
+const MAPLIBRE_JS: &str = include_str!("ui/vendor/maplibre-gl-csp.js");
+const MAPLIBRE_WORKER_JS: &str = include_str!("ui/vendor/maplibre-gl-csp-worker.js");
+const MAPLIBRE_CSS: &str = include_str!("ui/vendor/maplibre-gl.css");
 const STYLE_CSS: &str = include_str!("ui/style.css");
 
 pub struct Response {
@@ -80,6 +85,12 @@ pub fn handle(request: &Request, port: u16) -> Response {
     match (request.method.as_str(), path) {
         ("GET", "/") => asset("text/html; charset=utf-8", INDEX_HTML),
         ("GET", "/app.js") => asset("text/javascript; charset=utf-8", APP_JS),
+        ("GET", "/map.js") => asset("text/javascript; charset=utf-8", MAP_JS),
+        ("GET", "/maplibre-gl-csp.js") => asset("text/javascript; charset=utf-8", MAPLIBRE_JS),
+        ("GET", "/maplibre-gl-csp-worker.js") => {
+            asset("text/javascript; charset=utf-8", MAPLIBRE_WORKER_JS)
+        }
+        ("GET", "/maplibre-gl.css") => asset("text/css; charset=utf-8", MAPLIBRE_CSS),
         ("GET", "/style.css") => asset("text/css; charset=utf-8", STYLE_CSS),
         ("GET", "/api/examples") => {
             // `randomization` configures `randomize`; it is not a scenario.

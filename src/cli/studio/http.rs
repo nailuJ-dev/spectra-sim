@@ -139,7 +139,11 @@ pub fn write_response(
          Cache-Control: no-store\r\n\
          X-Content-Type-Options: nosniff\r\n\
          Referrer-Policy: no-referrer\r\n\
-         Content-Security-Policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'\r\n\r\n",
+         Content-Security-Policy: default-src 'self'; \
+         img-src 'self' data: blob: https://tiles.openfreemap.org https://s3.amazonaws.com; \
+         connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com; \
+         frame-ancestors 'none'\r\n\
+         Referrer-Policy: no-referrer\r\n\r\n",
         reason(status),
         body.len()
     )?;

@@ -42,13 +42,18 @@ spectra-sim studio              # http://127.0.0.1:8787
 spectra-sim studio --port 0     # pick a free port
 ```
 
-![Spectra Studio showing a counter-UAS scenario with its simulated measurement next to the truth](docs/images/spectra-studio.png)
+![Spectra Studio showing the counter-UAS drone scenario on the 3D map](docs/images/spectra-studio.png)
 
-* Load an embedded example or a scenario file, edit the JSON, and drag emitters, receivers and targets on a local east-north map.
+* Load an embedded example or a scenario file, edit the JSON, and drag emitters, receivers and targets on the map.
+* Switch between a plan view and a 3D view with relief and buildings, and overlay your own building footprints from a GeoJSON file.
 * Run the `sigint_job` and `cuas_job` of the scenario: signal truth, constellation, spectrum and spectrogram, or the radar measurement next to the truth.
 * Read the validity report of the models the scenario uses, and save the edited scenario.
 
-The page calls the same library functions as the command line. The server listens on the loopback interface only, refuses requests from other hosts or web pages, loads nothing from the internet and keeps nothing on disk. Studio runs are limited to 1048576 samples and request bodies to 1 MiB.
+The page calls the same library functions as the command line. The server listens on the loopback interface only, refuses requests from other hosts or web pages, and keeps nothing on disk. Studio runs are limited to 1048576 samples and request bodies to 1 MiB.
+
+The map uses [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause, shipped with the program) and needs WebGL 2. While **Online background** is ticked, the browser downloads streets and buildings from [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data) and elevations from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), so those services see the area you look at. Untick it for sensitive locations or offline use: a metric grid replaces the background and nothing is loaded from the internet.
+
+The background, relief and buildings are for orientation only. They do not change the simulated propagation. In the 3D view objects are drawn on the ground; their height is written in their label.
 
 ### Formats
 

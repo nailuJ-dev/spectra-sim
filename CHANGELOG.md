@@ -18,6 +18,7 @@
 
 ### Added
 - `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
+- The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
 - `space-pass` accepts a CCSDS OMM (`.json`, `.kvn`, `.xml`) in place of a TLE.
 - `space-pass --eop-predictions` uses the `finals2000A` prediction rows.
 

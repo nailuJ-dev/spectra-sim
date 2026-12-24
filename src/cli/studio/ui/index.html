@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spectra Studio</title>
+<link rel="stylesheet" href="maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,8 +18,14 @@
 </header>
 <main>
   <section class="left">
-    <canvas id="map" aria-label="Scenario map in local east-north coordinates"></canvas>
-    <p class="hint">Plan view in metres, east to the right and north up. Drag an object to move it.</p>
+    <div class="views">
+      <button type="button" data-view="plan" class="active">Plan</button>
+      <button type="button" data-view="3d">3D</button>
+      <label><input id="online" type="checkbox"> Online background</label>
+      <label class="file">Buildings (GeoJSON) <input id="buildings" type="file" accept=".geojson,.json"></label>
+    </div>
+    <div id="map" aria-label="Scenario map"></div>
+    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. The background and buildings are shown only: they do not change the results.</p>
     <form id="inspector"></form>
   </section>
   <section class="right">
@@ -34,6 +41,8 @@
     <div id="validity" class="tab"><p>Run a scenario to see the models it uses.</p></div>
   </section>
 </main>
+<script src="maplibre-gl-csp.js"></script>
+<script src="map.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

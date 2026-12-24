@@ -68,7 +68,7 @@ approves a new product scope.
 
 The maintainer extended the scope on 2026-12-24. Each item is delivered as its own change, under the tranche closure rules above.
 
-1. Spectra Studio: local server, scenario editor, map, runs, plots, validity report.
+1. Spectra Studio: local server, scenario editor, 2D and 3D map, runs, plots, validity report.
 2. Coverage and link budget: received power and SNR over an area, with the calculation detail.
 3. 3GPP TR 38.901 sensing targets with angle-dependent radar cross-section.
 4. ITM terrain model, checked against the NTIA reference cases, with terrain profiles.

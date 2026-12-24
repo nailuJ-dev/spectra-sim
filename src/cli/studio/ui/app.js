@@ -3,11 +3,9 @@
 // as HTML, so scenario text cannot inject markup.
 
 const $ = (id) => document.getElementById(id);
-const canvas = $("map");
 let scenario = null;
 let selected = null; // {group, index}
-let view = null; // world-to-screen transform
-let dragging = false;
+let map = null;
 
 const GROUPS = [
   { key: "emitters", label: "Emitter", color: "#d35400" },
@@ -36,78 +34,27 @@ function objects() {
                      Number.isFinite(o.item?.state?.position_enu_m?.y)));
 }
 
-function niceStep(span) {
-  const raw = span / 6;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw);
+function mapScene() {
+  return {
+    origin: Number.isFinite(scenario?.origin?.latitude_deg) &&
+            Number.isFinite(scenario?.origin?.longitude_deg) ? scenario.origin : null,
+    objects: objects().map(({ group, index, item }) => {
+      const p = item.state.position_enu_m;
+      const v = item.state.velocity_enu_mps;
+      return {
+        key: { group: group.key, index },
+        position: [p.x, p.y, Number.isFinite(p.z) ? p.z : 0],
+        velocity: v ? [v.x || 0, v.y || 0] : null,
+        color: group.color,
+        label: `${group.label}: ${item.id}`,
+        selected: selected?.group === group.key && selected.index === index,
+      };
+    }),
+  };
 }
 
-function computeView(width, height) {
-  const points = objects().map((o) => o.item.state.position_enu_m);
-  const xs = points.map((p) => p.x).concat(0);
-  const ys = points.map((p) => p.y).concat(0);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const spanX = Math.max(Math.max(...xs) - Math.min(...xs), 100) * 1.3;
-  const spanY = Math.max(Math.max(...ys) - Math.min(...ys), 100) * 1.3;
-  const scale = Math.min(width / spanX, height / spanY);
-  return { cx, cy, scale, width, height };
-}
-
-const toScreen = (x, y) => [view.width / 2 + (x - view.cx) * view.scale,
-                            view.height / 2 - (y - view.cy) * view.scale];
-const toWorld = (sx, sy) => [view.cx + (sx - view.width / 2) / view.scale,
-                             view.cy - (sy - view.height / 2) / view.scale];
-
-function draw() {
-  const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(ratio, ratio);
-  // Keep the frame still while dragging so the object follows the pointer.
-  if (!dragging || !view) view = computeView(width, height);
-  const style = getComputedStyle(document.body);
-  ctx.font = "12px system-ui, sans-serif";
-  ctx.strokeStyle = style.getPropertyValue("--line");
-  ctx.fillStyle = style.getPropertyValue("--muted");
-  const step = niceStep(width / view.scale);
-  const [left, top] = toWorld(0, 0);
-  const [right, bottom] = toWorld(width, height);
-  for (let x = Math.ceil(left / step) * step; x <= right; x += step) {
-    const [sx] = toScreen(x, 0);
-    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, height); ctx.stroke();
-    ctx.fillText(`${Math.round(x)} m`, sx + 3, height - 6);
-  }
-  for (let y = Math.ceil(bottom / step) * step; y <= top; y += step) {
-    const [, sy] = toScreen(0, y);
-    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(width, sy); ctx.stroke();
-    ctx.fillText(`${Math.round(y)} m`, 4, sy - 3);
-  }
-  for (const { group, index, item } of objects()) {
-    const [sx, sy] = toScreen(item.state.position_enu_m.x, item.state.position_enu_m.y);
-    const v = item.state.velocity_enu_mps;
-    ctx.strokeStyle = group.color;
-    ctx.fillStyle = group.color;
-    ctx.lineWidth = 2;
-    if (v && (v.x || v.y)) {
-      const length = Math.hypot(v.x, v.y);
-      ctx.beginPath(); ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 28 * v.x / length, sy - 28 * v.y / length); ctx.stroke();
-    }
-    ctx.beginPath(); ctx.arc(sx, sy, 7, 0, 2 * Math.PI); ctx.fill();
-    if (selected && selected.group === group.key && selected.index === index) {
-      ctx.beginPath(); ctx.arc(sx, sy, 12, 0, 2 * Math.PI); ctx.stroke();
-    }
-    ctx.lineWidth = 1;
-    ctx.fillStyle = style.getPropertyValue("--text");
-    const caption = `${group.label}: ${item.id}`;
-    const captionWidth = ctx.measureText(caption).width;
-    // Put the caption on the left when it would leave the canvas.
-    ctx.fillText(caption, sx + 14 + captionWidth > width ? sx - 14 - captionWidth : sx + 14, sy + 4);
-  }
+function draw(refit = false) {
+  map?.show(mapScene(), refit);
 }
 
 const FIELDS = [
@@ -169,9 +116,8 @@ function writeJson() {
 function load(text) {
   scenario = JSON.parse(text);
   selected = null;
-  view = null;
   writeJson();
-  draw();
+  draw(true);
   inspect();
 }
 
@@ -286,41 +232,6 @@ async function loadExample(name) {
   }
 }
 
-function pointer(event) {
-  const box = canvas.getBoundingClientRect();
-  return [event.clientX - box.left, event.clientY - box.top];
-}
-
-canvas.addEventListener("pointerdown", (event) => {
-  const [px, py] = pointer(event);
-  const hit = objects().find(({ item }) => {
-    const [sx, sy] = toScreen(item.state.position_enu_m.x, item.state.position_enu_m.y);
-    return Math.hypot(px - sx, py - sy) <= 12;
-  });
-  selected = hit ? { group: hit.group.key, index: hit.index } : null;
-  dragging = Boolean(hit);
-  if (hit) canvas.setPointerCapture(event.pointerId);
-  draw();
-  inspect();
-});
-canvas.addEventListener("pointermove", (event) => {
-  if (!dragging || !selected) return;
-  const [x, y] = toWorld(...pointer(event));
-  const position = scenario[selected.group][selected.index].state.position_enu_m;
-  position.x = Math.round(x * 10) / 10;
-  position.y = Math.round(y * 10) / 10;
-  draw();
-});
-for (const type of ["pointerup", "pointercancel"]) {
-  canvas.addEventListener(type, () => {
-    if (!dragging) return;
-    dragging = false;
-    writeJson();
-    draw();
-    inspect();
-  });
-}
-
 $("json").addEventListener("change", () => {
   try {
     scenario = JSON.parse($("json").value);
@@ -353,7 +264,56 @@ $("examples").addEventListener("change", (event) => loadExample(event.target.val
 for (const button of document.querySelectorAll("nav button")) {
   button.addEventListener("click", () => showTab(button.dataset.tab));
 }
-window.addEventListener("resize", draw);
+function startMap() {
+  if (!window.maplibregl || !document.createElement("canvas").getContext("webgl2")) {
+    $("map").textContent = "The map needs WebGL 2, which this browser does not provide.";
+    return;
+  }
+  map = StudioMap.create($("map"), {
+    onSelect(key) {
+      selected = key;
+      draw();
+      inspect();
+    },
+    onMove(key, east, north) {
+      selected = key;
+      const position = scenario[key.group][key.index].state.position_enu_m;
+      position.x = Math.round(east * 10) / 10;
+      position.y = Math.round(north * 10) / 10;
+      writeJson();
+      draw();
+      inspect();
+    },
+  });
+  const online = localStorage.getItem("studio-online") !== "false";
+  $("online").checked = online;
+  map.setOnline(online);
+}
+
+$("online").addEventListener("change", () => {
+  localStorage.setItem("studio-online", String($("online").checked));
+  map?.setOnline($("online").checked);
+});
+for (const button of document.querySelectorAll(".views [data-view]")) {
+  button.addEventListener("click", () => {
+    for (const other of document.querySelectorAll(".views [data-view]")) {
+      other.classList.toggle("active", other === button);
+    }
+    map?.set3d(button.dataset.view === "3d");
+  });
+}
+$("buildings").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    map?.setBuildings(StudioMap.parseBuildings(await file.text()));
+    setStatus(`Showing ${file.name}`);
+  } catch (error) {
+    setStatus(`${file.name}: ${error.message}`, true);
+  }
+});
+window.addEventListener("resize", () => map?.resize());
+startMap();
 
 (async () => {
   try {
