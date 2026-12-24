@@ -19,7 +19,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/nailuJ-dev/spectra-sim"
-Documentation = "https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/index.html"
+Documentation = "https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/documentation.html"
 Changelog = "https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md"
 
 [tool.maturin]
