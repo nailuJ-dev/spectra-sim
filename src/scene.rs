@@ -15,9 +15,9 @@ use crate::export::observe;
 use crate::rf::{highest_frequency_hz, link_gains_dbi, waveform_sample, FrontEnd};
 use crate::{
     db_to_linear, linear_to_db, link_budget, replay_manifest,
-    simulate_monostatic_radar_with_propagation, thermal_noise_dbm, DeterministicRng,
-    KinematicState, RadarConfig, RadarMeasurement, ReplayManifest, Result, Scenario, SimError,
-    Vec3,
+    simulate_monostatic_radar_with_propagation, thermal_noise_dbm, CfarSpec, DetectionOutcome,
+    DeterministicRng, KinematicState, RadarConfig, RadarMeasurement, ReplayManifest, Result,
+    Scenario, SimError, Vec3,
 };
 use crate::{Complex64, Emitter, IqCaptureOut, LinkBudget, Receiver};
 
@@ -31,6 +31,7 @@ const MAX_CAPTURE_WORK: usize = 1 << 22;
 const LINK_RNG_DOMAIN: u64 = 0x5343_454E_4C49_4E4B;
 const RADAR_RNG_DOMAIN: u64 = 0x5343_454E_5241_4452;
 const OBSERVE_RNG_DOMAIN: u64 = 0x5343_454E_4F42_5356;
+const DETECT_RNG_DOMAIN: u64 = 0x4445_5445_4354_0000;
 const CAPTURE_RNG_DOMAIN: u64 = 0x5343_454E_4341_5054;
 
 /// Time sampling, motion and sensors of a scene.
@@ -121,6 +122,9 @@ pub struct Waypoint {
 pub struct SceneRadar {
     pub sensor_ids: Vec<String>,
     pub config: RadarConfig,
+    /// CFAR detector applied to every dwell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detection: Option<CfarSpec>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -147,8 +151,11 @@ pub struct SceneDetection {
     pub target_id: String,
     /// Noise-free radar solution.
     pub truth: RadarMeasurement,
-    /// One simulated dwell of it. No detection threshold is applied.
+    /// One simulated dwell of it, reported even when it is not detected.
     pub measured: RadarMeasurement,
+    /// Present when the radar has a detector.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detection: Option<DetectionOutcome>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -234,6 +241,9 @@ impl Scene {
             .saturating_mul(scenario.receivers.len());
         if let Some(radar) = &self.radar {
             radar.config.validate()?;
+            if let Some(detector) = &radar.detection {
+                detector.validate()?;
+            }
             for id in &radar.sensor_ids {
                 scenario.receiver(id)?;
             }
@@ -542,11 +552,34 @@ fn detections_at(
                 radar.config.coherent_time_s,
                 target.sensing_model,
             )?;
+            let detection = match &radar.detection {
+                Some(detector) => {
+                    let gain = radar.config.bandwidth_hz * radar.config.coherent_time_s;
+                    let mut rng = DeterministicRng::new(derive_seed(
+                        scenario.seed ^ DETECT_RNG_DOMAIN,
+                        step,
+                        i,
+                        j,
+                    ));
+                    // The closed form needs the mean SNR and Swerling I.
+                    let mean_db = target
+                        .sensing_model
+                        .is_none()
+                        .then(|| f64::from(truth.snr_db) + linear_to_db(gain));
+                    Some(detector.outcome(
+                        db_to_linear(f64::from(measured.snr_db)) * gain,
+                        mean_db,
+                        &mut rng,
+                    )?)
+                }
+                None => None,
+            };
             detections.push(SceneDetection {
                 sensor_id: sensor_id.clone(),
                 target_id: target.id.clone(),
                 truth,
                 measured,
+                detection,
             });
         }
     }

@@ -247,6 +247,10 @@
       }
     ],
     "radar": {
+      "detection": {
+        "pfa": 1e-6,
+        "reference_cells": 16
+      },
       "sensor_ids": [
         "site-01"
       ],

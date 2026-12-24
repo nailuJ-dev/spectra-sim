@@ -203,7 +203,10 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <p>For emitter <i>i</i> at a receiver, with <i>N</i> the thermal noise in the occupied bandwidth <i>B<sub>i</sub></i> and <i>b<sub>k</sub></i> the share of the band of emitter <i>k</i> inside <i>B<sub>i</sub></i> (flat spectrum):</p>
 <pre class="eq"><code>SINR_i = P_i / (N + sum over k != i of b_k P_k)      (powers in mW)</code></pre>
 <p><code>capture</code> (<code>receiver_id</code>, <code>center_frequency_hz</code>, <code>samples</code> up to 16,384) takes an I/Q snapshot at every step. Each emitter of the band is added at its offset from the tuning frequency with its received power, then thermal noise <i>kTF f<sub>s</sub></i>, and the AGC levels the total. One oscillator phase noise applies to all signals. Emitters fully outside the band are left out; one that crosses its edge is rejected. Snapshots are independent of each other, and samples times emitters times steps is limited to 4,194,304.</p>
-<p>Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step. No detection threshold is applied. See the <code>scene_two_drones</code> example.</p>
+<p>Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step.</p>
+<p><code>radar.detection</code> (<code>pfa</code>, <code>reference_cells</code> = <i>N</i>) adds a cell-averaging CFAR detector with a square-law cell in white Gaussian noise. The threshold is &alpha; times the mean of the <i>N</i> noise cells, and for a Swerling I target of mean integrated SNR <i>S</i> the detection probability is exact:</p>
+<pre class="eq"><code>alpha = N (Pfa^(-1/N) - 1)          Pd = (1 + alpha / (N (1 + S)))^(-N)</code></pre>
+<p><code>detected</code> is drawn from the SNR of that dwell, so its average over the fluctuation is <code>pd_swerling1</code>. Targets with a 3GPP fluctuation law have no <code>pd_swerling1</code>. Clutter and range or Doppler straddling losses are not modelled. The library also offers <code>ca_cfar</code> for a power profile. See the <code>scene_two_drones</code> example.</p>
 
 <h3>Coverage maps</h3>
 <p><code>coverage</code> evaluates every emitter at each point of a grid: <code>receiver_id</code> (template for antenna, noise figure and sample rate), <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>height_m</code> (above the terrain grid, or above <i>z</i> = 0 without one). A point holds the best server by received power, its power, SNR and SINR, computed as for a scene link, so it equals the single link budget at that position.</p>
@@ -523,7 +526,7 @@ cargo test --all-targets --all-features</code></pre>
 <li>Multipath in a capture is static and flat across the band.</li>
 <li>The OFDM waveform has no data modulation and no cyclic prefix.</li>
 <li>The radar cross-section has no aspect or frequency dependence.</li>
-<li>Radar output has no clutter, no detection threshold and no false alarms.</li>
+<li>Radar output has no clutter. A detector is applied only to scene dwells with a <code>detection</code> block, and false alarms outside target cells are not generated.</li>
 <li>A SIGINT capture holds at most 16,384 samples and one emitter; a C-UAS run covers one target.</li>
 </ul>
 </section>

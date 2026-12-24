@@ -26,6 +26,33 @@
       ],
       "type": "object"
     },
+    "DetectionOutcome": {
+      "additionalProperties": false,
+      "description": "Outcome of the detector on one dwell.",
+      "properties": {
+        "detected": {
+          "type": "boolean"
+        },
+        "integrated_snr_db": {
+          "description": "SNR of this dwell after coherent integration.",
+          "format": "double",
+          "type": "number"
+        },
+        "pd_swerling1": {
+          "description": "Probability of detection over the Swerling I fluctuation, at the mean integrated SNR. Absent for targets with another fluctuation law.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "detected",
+        "integrated_snr_db"
+      ],
+      "type": "object"
+    },
     "EntityKind": {
       "enum": [
         "emitter",
@@ -308,13 +335,24 @@
     "SceneDetection": {
       "additionalProperties": false,
       "properties": {
+        "detection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DetectionOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when the radar has a detector."
+        },
         "measured": {
           "allOf": [
             {
               "$ref": "#/definitions/RadarMeasurement"
             }
           ],
-          "description": "One simulated dwell of it. No detection threshold is applied."
+          "description": "One simulated dwell of it, reported even when it is not detected."
         },
         "sensor_id": {
           "type": "string"
