@@ -74,6 +74,10 @@ For rotating targets, the reference model derives rotor-tip speed from rotor rad
 
 `x(t) = N^-1/2 sum_k a_k exp(j 2 pi f_k (t - T_cp))` over one symbol of duration `T_cp + 1/df`, with `f_k = (k - floor(N/2)) df` and unit mean power symbols `a_k`. For Gray square M-QAM in white noise each axis is an independent PAM signal of `sqrt(M)` levels with noise variance `N0/2`; the bit error rate is the sum, over sent and decided levels, of the probability of the decision region times the number of differing bits. `Eb` excludes the cyclic prefix energy. `Q` uses a fit with fractional error below 1.2e-7.
 
+## Coverage maps
+
+Each grid point is one link budget to the template receiver. The best server is the emitter with the highest received power P (dBm), then SNR = P - N and SINR = P - 10 log10(10^(N/10) + sum b_k 10^(P_k/10)), with N the thermal noise (dBm) in min(emitter bandwidth, sample rate) and b_k the share of the band of emitter k inside it (flat spectrum). With a terrain grid the antenna height is above the ground, corrected for the curvature of the Earth under the East-North plane.
+
 ## 5G / OFDM ISAC
 
 The ISAC layer derives sensing observables from carrier frequency, occupied bandwidth, subcarrier spacing, coherent OFDM symbol count and array aperture. The coherent time assumes the NR normal cyclic prefix, `15 symbols / (14 subcarrier spacing)`. The Rust implementation is intentionally waveform-level analytical physics, not a complete 3GPP RAN simulator.

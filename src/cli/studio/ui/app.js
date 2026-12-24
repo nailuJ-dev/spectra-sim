@@ -188,6 +188,32 @@ function showResults(result) {
     }
   }
   if (result.scene) showScene(out, result.scene);
+  if (result.coverage) showCoverage(out, result.coverage);
+}
+
+// One square per grid point, from blue (weakest of the map) to red (strongest).
+function showCoverage(out, map) {
+  const canvas = element("canvas", undefined, "plot");
+  canvas.width = map.columns;
+  canvas.height = map.rows;
+  canvas.style.width = "100%";
+  canvas.style.imageRendering = "pixelated";
+  canvas.setAttribute("aria-label", "Received power of the best server, north up");
+  const context = canvas.getContext("2d");
+  const channel = (v) => Math.round(255 * Math.min(1, Math.max(0, v)));
+  const values = map.points.filter(Boolean).map((p) => p.received_power_dbm);
+  const low = values.reduce((a, b) => Math.min(a, b), Infinity);
+  const high = values.reduce((a, b) => Math.max(a, b), -Infinity);
+  map.points.forEach((point, index) => {
+    if (!point) return;
+    const t = (point.received_power_dbm - low) / Math.max(high - low, 1e-9);
+    context.fillStyle =
+      `rgb(${channel(2 * t - 1)}, ${channel(1 - Math.abs(2 * t - 1))}, ${channel(1 - 2 * t)})`;
+    context.fillRect(index % map.columns,
+      map.rows - 1 - Math.floor(index / map.columns), 1, 1);
+  });
+  out.append(element("h2", "Coverage (north up)"), canvas,
+    element("p", `Received power of the best server: blue ${format(low)} dBm, red ${format(high)} dBm. White points have no value (indoors or at an emitter).`));
 }
 
 function showScene(out, scene) {

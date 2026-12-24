@@ -206,6 +206,55 @@
       ],
       "type": "object"
     },
+    "CoverageSpec": {
+      "additionalProperties": false,
+      "description": "Grid of receiver positions in the East-North plane.",
+      "properties": {
+        "columns": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "height_m": {
+          "description": "Antenna height above the terrain grid, or above `z = 0` without one.",
+          "format": "double",
+          "type": "number"
+        },
+        "receiver_id": {
+          "description": "Receiver whose antenna, orientation, noise figure and sample rate are used at every point.",
+          "type": "string"
+        },
+        "rows": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "south_m": {
+          "description": "North coordinate of the southern row of points.",
+          "format": "double",
+          "type": "number"
+        },
+        "spacing_m": {
+          "format": "double",
+          "type": "number"
+        },
+        "west_m": {
+          "description": "East coordinate of the western column of points.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "columns",
+        "height_m",
+        "receiver_id",
+        "rows",
+        "south_m",
+        "spacing_m",
+        "west_m"
+      ],
+      "type": "object"
+    },
     "CuasJob": {
       "additionalProperties": false,
       "properties": {
@@ -1297,6 +1346,17 @@
         "$ref": "#/definitions/Building"
       },
       "type": "array"
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CoverageSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Grid evaluated by [`crate::run_coverage`]."
     },
     "cuas_job": {
       "anyOf": [

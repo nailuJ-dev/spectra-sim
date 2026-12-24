@@ -322,7 +322,7 @@ fn derive_seed(base: u64, step: usize, first: usize, second: usize) -> u64 {
 }
 
 /// Share of the band of an interferer that falls inside the wanted band.
-fn band_overlap(wanted: (f64, f64), interferer: (f64, f64)) -> f64 {
+pub(crate) fn band_overlap(wanted: (f64, f64), interferer: (f64, f64)) -> f64 {
     let low = |(center, width): (f64, f64)| center - 0.5 * width;
     let high = |(center, width): (f64, f64)| center + 0.5 * width;
     let common = high(wanted).min(high(interferer)) - low(wanted).max(low(interferer));
@@ -330,7 +330,7 @@ fn band_overlap(wanted: (f64, f64), interferer: (f64, f64)) -> f64 {
 }
 
 /// Link budget of emitter `i` at receiver `j`.
-fn budget(
+pub(crate) fn budget(
     scenario: &Scenario,
     emitter: &Emitter,
     receiver: &Receiver,

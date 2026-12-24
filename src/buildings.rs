@@ -215,13 +215,17 @@ fn bullington_loss_db(edges: &[(f64, f64)], length: f64, tx: f64, rx: f64, lambd
     edge_loss + (1.0 - (-edge_loss / 6.0).exp()) * (10.0 + 0.02 * length / 1_000.0)
 }
 
+/// Whether a point is inside a building (below its roof, within its footprint).
+pub(crate) fn inside_building(buildings: &[Building], point: Vec3) -> bool {
+    buildings
+        .iter()
+        .any(|b| point.z < b.height_m && b.covers([point.x, point.y]))
+}
+
 /// Checks that neither terminal is inside a building.
 fn check_terminals(buildings: &[Building], ends: [Vec3; 2]) -> Result<()> {
     for end in ends {
-        if buildings
-            .iter()
-            .any(|b| end.z < b.height_m && b.covers([end.x, end.y]))
-        {
+        if inside_building(buildings, end) {
             return Err(invalid("a terminal is inside a building"));
         }
         if end.z < 0.0 {
