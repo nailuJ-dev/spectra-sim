@@ -50,6 +50,16 @@ Range resolution is approximated by `c/(2B)`. Radial-velocity resolution uses wa
 
 The C-UAS sensor frame simulates one dwell of that solution. The radar cross-section follows Swerling I (exponential around the target mean), ideal coherent integration multiplies the SNR by the time-bandwidth product `B T`, and range, radial velocity and angle receive Gaussian errors of standard deviation `resolution / sqrt(2 SNR)` (angles further divided by a monopulse slope of 1.6), held at one cell or less below 0 dB. `snr_db` stays referred to the bandwidth before integration. No detection threshold is applied. `radar_truth.json` remains noise-free, and `rf_burstiness` and `angular_rate_dps` are scenario inputs rather than measurements.
 
+## Sensing target RCS
+
+TR 38.901 clause 7.9.2 writes the radar cross-section as `sigma_M sigma_D sigma_S`.
+
+* Aspect independent targets (small UAV, human model 1): `10 lg(sigma_M sigma_D) = 10 lg(sigma_M) - 3 sin(beta/2)`, `beta` being the angle between the directions to the transmitter and to the receiver.
+* Aspect dependent targets: the bisector of those directions selects a lobe by zenith and azimuth. The lobe value is `G_max - min(min(12((theta-theta_c)/theta_3dB)^2, sigma_max) + min(12((phi-phi_c)/phi_3dB)^2, sigma_max), sigma_max)`; roof and bottom lobes have no azimuth term. The bistatic value is `max(lobe - k1 sin(k2 beta/2) + 5 log10(cos(beta/2)), G_max - sigma_max)`.
+* Fluctuation: `10 lg(sigma_S)` is Gaussian with standard deviation `s` and mean `-ln(10) s^2 / 20`, which gives a unit linear mean, and is truncated at the mean plus `3 s`.
+
+The tables and formulas follow the Sionna RT 2.2.1 implementation, against which the tests compare `sigma_M sigma_D`. They have not yet been checked line by line against the ETSI publication.
+
 ## Micro-Doppler
 
 For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. `doppler_spread_hz` is the one-sided maximum tip Doppler shift, so blade returns occupy plus or minus that value around the body line. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.

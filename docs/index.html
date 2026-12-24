@@ -290,6 +290,10 @@ N [dBm] = 10 log10(1000 N)</code></pre>
 </tbody>
 </table></div>
 <p>For an aperture shorter than 0.5 λ the model uses 0.5 λ, and asin is evaluated on at most 1.</p>
+<h3>3GPP sensing target RCS</h3>
+<p>The Rust type <code>SensingTargetModel</code> gives the radar cross-section of the single scattering point targets of ETSI TR 138 901 V19.5.0, clause 7.9.2: small and large UAV, human, vehicle and AGV, monostatic and bistatic. Scenario files do not select it yet; <code>cuas</code> still uses <code>rcs_m2</code>.</p>
+<pre class="eq"><code>RCS [dBsm] = 10 log10(σ_M σ_D) + 10 log10(σ_S)
+10 log10(σ_S): Gaussian, std s [dB], mean −ln(10) s² / 20, at most mean + 3 s</code></pre>
 <h3>Micro-Doppler</h3>
 <pre class="eq"><code>v_tip [m/s] = 2π r × rpm / 60
 spread [Hz] = 2 v_tip × aspect / λ        (one-sided maximum)

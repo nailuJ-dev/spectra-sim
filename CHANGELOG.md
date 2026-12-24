@@ -17,8 +17,7 @@
 - ISAC coherent time includes the NR normal cyclic prefix.
 
 ### Added
-- `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
-- The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
+- `SensingTargetModel`: radar cross-section of the 3GPP TR 38.901 single scattering point targets (UAV, human, vehicle, AGV), monostatic and bistatic.
 - `space-pass` accepts a CCSDS OMM (`.json`, `.kvn`, `.xml`) in place of a TLE.
 - `space-pass --eop-predictions` uses the `finals2000A` prediction rows.
 
