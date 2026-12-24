@@ -4,10 +4,10 @@
 //! * Flat ground at `z = 0` of the scenario ENU frame. A building is a vertical
 //!   prism over a polygon footprint.
 //! * Diffraction over the roofs in the vertical plane of the link, with the
-//!   Bullington construction of ITU-R P.526 clause 4.5.1. Paths around the
+//!   Bullington construction of ITU-R P.526-16 clause 4.5.1. Paths around the
 //!   sides of a building and through it are not modelled.
 //! * One specular reflection off each wall, with the Fresnel coefficient of the
-//!   wall material (ITU-R P.2040), for wall paths that no building obstructs.
+//!   wall material (ITU-R P.2040-4, Table 3), for unobstructed wall paths.
 //!
 //! The direct and reflected rays are summed with their phases.
 
