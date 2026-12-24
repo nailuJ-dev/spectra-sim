@@ -3,7 +3,9 @@
 
 use serde_json::{json, Value};
 use spectra_sim::report::scenario_validity_ledger;
-use spectra_sim::viz::{constellation_svg, spectrogram_svg, spectrum_svg};
+use spectra_sim::viz::{
+    constellation_svg, reassigned_spectrogram_svg, spectrogram_svg, spectrum_svg,
+};
 use spectra_sim::{run_coverage, run_cuas, run_scene, run_sigint, Result, Scenario, SimError};
 
 use super::http::Request;
@@ -157,7 +159,10 @@ fn run(body: &[u8]) -> Result<Value> {
         let mut plots = json!({ "constellation": constellation_svg(capture, 4_000) });
         if fft >= 2 {
             plots["spectrum"] = Value::String(spectrum_svg(capture, fft)?);
-            plots["spectrogram"] = Value::String(spectrogram_svg(capture, fft, fft / 2, 20_000)?);
+            let hop = (fft / 8).max(1);
+            plots["spectrogram"] = Value::String(spectrogram_svg(capture, fft, hop, 65_536)?);
+            plots["reassigned_spectrogram"] =
+                Value::String(reassigned_spectrogram_svg(capture, fft, hop, 65_536)?);
         }
         out["sigint"] = json!({
             "truth": run.simulation.truth,
@@ -177,7 +182,10 @@ fn run(body: &[u8]) -> Result<Value> {
     }
 
     if let Some(spec) = &scenario.coverage {
-        let points = spec.columns * spec.rows;
+        let points = spec
+            .columns
+            .saturating_mul(spec.rows)
+            .saturating_mul(spec.heights_m().len());
         if points > MAX_STUDIO_POINTS {
             return Err(SimError::DimensionLimit {
                 actual: points,

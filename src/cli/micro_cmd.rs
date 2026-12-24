@@ -31,7 +31,7 @@ pub fn run(config_path: &Path, out: &Path) -> Result<()> {
         .next_power_of_two()
         .min((capture.samples.len() + 1).next_power_of_two() / 2);
     if fft >= 2 {
-        let svg = spectrogram_svg(&capture, fft, (fft / 4).max(1), 80_000)?;
+        let svg = spectrogram_svg(&capture, fft, (fft / 8).max(1), 65_536)?;
         write("spectrogram.svg", svg.as_bytes())?;
     }
     Ok(())

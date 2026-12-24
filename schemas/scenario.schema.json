@@ -237,13 +237,20 @@
           "minimum": 0.0,
           "type": "integer"
         },
+        "emitter_id": {
+          "description": "When set, the map is the reception coverage of `receiver_id`: this emitter is moved over the grid, the others stay where they are.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "height_m": {
           "description": "Antenna height above the terrain grid, or above `z = 0` without one.",
           "format": "double",
           "type": "number"
         },
         "receiver_id": {
-          "description": "Receiver whose antenna, orientation, noise figure and sample rate are used at every point.",
+          "description": "Emission coverage: receiver whose antenna, orientation, noise figure and sample rate are used at every point. Reception coverage: the fixed receiver.",
           "type": "string"
         },
         "rows": {
@@ -259,6 +266,14 @@
         "spacing_m": {
           "format": "double",
           "type": "number"
+        },
+        "upper_heights_m": {
+          "description": "Further heights, increasing and above `height_m`, for a volume.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
         },
         "west_m": {
           "description": "East coordinate of the western column of points.",
