@@ -1,5 +1,6 @@
 //! Command-line interface for the `spectra-sim` binary.
 
+mod ber_cmd;
 mod examples;
 mod io;
 mod plot_cmd;
@@ -180,6 +181,20 @@ enum Command {
         #[arg(long, default_value = "artifacts/space-pass")]
         out: PathBuf,
     },
+    /// Measure OFDM bit error rates in white noise and compare with theory.
+    Ber {
+        /// Output directory.
+        #[arg(long, default_value = "artifacts/ber")]
+        out: PathBuf,
+        /// Highest Eb/N0 in dB; points run from 0 dB in steps of 2 dB.
+        #[arg(long, default_value_t = 16)]
+        max_eb_n0_db: u8,
+        /// Bits per point, at most 20000000.
+        #[arg(long, default_value_t = 200_000)]
+        bits: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
     /// Serve Spectra Studio, a local web page to edit, run and inspect scenarios.
     Studio {
         /// Loopback TCP port (0 picks a free one).
@@ -284,6 +299,12 @@ fn dispatch(command: Command) -> Result<()> {
             out,
             eop_predictions,
         } => space_pass::run(&config, &out, eop_predictions),
+        Command::Ber {
+            out,
+            max_eb_n0_db,
+            bits,
+            seed,
+        } => ber_cmd::run(&out, max_eb_n0_db, bits, seed),
         Command::Studio { port } => studio::run(port),
         Command::Examples { action } => match action {
             ExamplesAction::List => examples::run_list(),

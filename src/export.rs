@@ -124,7 +124,7 @@ pub fn sigint_golden_scenario(
     let expected_label = match &emitter.waveform {
         crate::Waveform::ContinuousTone { .. } => Some("continuous_tone".to_string()),
         crate::Waveform::PulseTrain { .. } => Some("pulsed_carrier".to_string()),
-        crate::Waveform::Ofdm { .. } => None,
+        crate::Waveform::Ofdm { .. } | crate::Waveform::OfdmQam { .. } => None,
     };
     Ok(GoldenSigintScenarioOut {
         capture: capture.clone(),

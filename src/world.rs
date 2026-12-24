@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     buildings::validate_buildings, AntennaPatternModel, Building, ItmClimate, ItmPolarization,
-    ItmVariabilityMode, Result, Scene, SensingTargetModel, SimError, TerrainGrid, Vec3,
+    ItmVariabilityMode, Modulation, Result, Scene, SensingTargetModel, SimError, TerrainGrid, Vec3,
 };
 
 const MAX_ENTITIES: usize = 4_096;
@@ -75,6 +75,17 @@ pub enum Waveform {
         subcarriers: usize,
         subcarrier_spacing_hz: f64,
     },
+    /// CP-OFDM with random data on every subcarrier.
+    OfdmQam {
+        subcarriers: usize,
+        subcarrier_spacing_hz: f64,
+        /// Cyclic prefix divided by the useful symbol duration (NR normal
+        /// prefix: 144 / 2048).
+        cyclic_prefix_fraction: f64,
+        modulation: Modulation,
+        /// Seed of the transmitted bits.
+        data_seed: u64,
+    },
 }
 
 impl Waveform {
@@ -112,6 +123,24 @@ impl Waveform {
                 if !subcarrier_spacing_hz.is_finite() || *subcarrier_spacing_hz <= 0.0 {
                     return Err(SimError::InvalidArgument(
                         "subcarrier_spacing_hz must be positive".into(),
+                    ));
+                }
+                Ok(())
+            }
+            Self::OfdmQam {
+                subcarriers,
+                subcarrier_spacing_hz,
+                cyclic_prefix_fraction,
+                ..
+            } => {
+                Self::Ofdm {
+                    subcarriers: *subcarriers,
+                    subcarrier_spacing_hz: *subcarrier_spacing_hz,
+                }
+                .validate()?;
+                if !(0.0..=1.0).contains(cyclic_prefix_fraction) {
+                    return Err(SimError::InvalidArgument(
+                        "cyclic_prefix_fraction must be in [0,1]".into(),
                     ));
                 }
                 Ok(())

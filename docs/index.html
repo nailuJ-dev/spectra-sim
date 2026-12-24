@@ -135,6 +135,7 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>plot &lt;capture&gt;</code></td><td>Constellation, spectrum and spectrogram SVG</td><td><code>--out</code> (<code>artifacts/plots</code>), <code>--fft</code> (256, a power of two)</td></tr>
 <tr><td><code>space-pass &lt;config&gt;</code></td><td>Satellite pass prediction</td><td><code>--out</code> (<code>artifacts/space-pass</code>), <code>--eop-predictions</code></td></tr>
 <tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
+<tr><td><code>ber</code></td><td>OFDM bit error rates in white noise, measured and exact</td><td><code>--out</code> (<code>artifacts/ber</code>), <code>--max-eb-n0-db</code> (16), <code>--bits</code> (200,000), <code>--seed</code> (1)</td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
@@ -209,8 +210,10 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tr><td><code>continuous_tone</code></td><td><code>offset_hz</code></td><td>Complex exponential at the offset</td></tr>
 <tr><td><code>pulse_train</code></td><td><code>offset_hz</code>, <code>pulse_repetition_hz</code>, <code>duty_cycle</code> (0 to 1)</td><td>Gated tone</td></tr>
 <tr><td><code>ofdm</code></td><td><code>subcarriers</code> (1 to 4,096), <code>subcarrier_spacing_hz</code></td><td>Sum of fixed-phase subcarriers. No QAM mapping and no cyclic prefix. Occupied width must not exceed 1.25 × <code>bandwidth_hz</code>.</td></tr>
+<tr><td><code>ofdm_qam</code></td><td><code>subcarriers</code>, <code>subcarrier_spacing_hz</code>, <code>cyclic_prefix_fraction</code> (0 to 1), <code>modulation</code> (<code>bpsk</code>, <code>qpsk</code>, <code>qam16</code>, <code>qam64</code>, <code>qam256</code>), <code>data_seed</code></td><td>CP-OFDM with random Gray-mapped data (3GPP TS 38.211 constellations)</td></tr>
 </tbody>
 </table></div>
+<p>With subcarrier spacing &Delta;f, subcarrier <i>k</i> of <i>N</i> sits at (<i>k</i> &minus; floor(<i>N</i>/2)) &Delta;f, so the useful symbol of length 1/&Delta;f is periodic. In white noise, with <i>a</i> = sqrt(2 E<sub>b</sub>/N<sub>0</sub>), BPSK and QPSK have a bit error rate Q(<i>a</i>); 16QAM with <i>b</i> = sqrt(0.8 E<sub>b</sub>/N<sub>0</sub>) has (3 Q(<i>b</i>) + 2 Q(3<i>b</i>) &minus; Q(5<i>b</i>)) / 4. E<sub>b</sub> excludes the prefix energy. <code>ber</code> computes the exact value for every order and compares it with a simulation.</p>
 <p>A carrier or subcarrier beyond half the sample rate, after Doppler and oscillator shift, is rejected.</p>
 <h3>Radar and ISAC blocks</h3>
 <p><code>radar</code>: <code>carrier_frequency_hz</code>, <code>bandwidth_hz</code>, <code>tx_power_dbm</code>, <code>tx_gain_dbi</code>, <code>rx_gain_dbi</code>, <code>noise_figure_db</code>, <code>system_loss_db</code>, <code>coherent_time_s</code>, <code>array_elements</code> (1 to 4,096), <code>element_spacing_lambda</code> (above 0, at most 4), optional <code>tx_pattern</code> and <code>rx_pattern</code>.</p>
@@ -227,6 +230,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tr><td><code>sigint</code></td><td><code>iq_capture.json</code>, <code>truth.json</code>, <code>sigint_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with <code>--also</code>: <code>iq_capture.npy</code>, <code>iq_capture.sigmf-data</code>, <code>iq_capture.sigmf-meta</code></td></tr>
 <tr><td><code>cuas</code></td><td><code>radar_truth.json</code>, <code>cuas_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with ISAC also <code>isac_truth.json</code> and <code>cuas_isac_scenario.json</code></td></tr>
 <tr><td><code>scene</code></td><td><code>scene.json</code> (one entry per time step), <code>replay_manifest.json</code>, <code>validity_report.md</code></td></tr>
+<tr><td><code>ber</code></td><td><code>ber.csv</code></td></tr>
 <tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
 <tr><td><code>space-pass</code></td><td><code>pass.json</code>, <code>elevation.svg</code>, <code>doppler.svg</code></td></tr>

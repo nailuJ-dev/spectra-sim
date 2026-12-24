@@ -1,6 +1,7 @@
 ## 0.8.0 (unreleased)
 
 ### Added
+- `ofdm_qam` waveform: CP-OFDM with BPSK to 256QAM data, a demodulator, exact bit error rates and the `ber` command; `sigint_ofdm_qam` example.
 - Time-stepped scenes: a `scene` block moves emitters, receivers and targets along waypoints. `spectra-sim scene` writes the link budget of every emitter to receiver pair (SNR and SINR) and one radar measurement per sensor and target at every step.
 - `run_scene`, `Scene`, the `scene_two_drones` example, `replay` and `sweep` support for `--kind scene`, and `schema scene-run`.
 - Spectra Studio runs scenes, plays them on the map and shows each time step.

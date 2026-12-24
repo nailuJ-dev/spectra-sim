@@ -98,6 +98,14 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
 
+### OFDM and bit error rates
+
+```bash
+spectra-sim ber --out out/ber --max-eb-n0-db 16   # out/ber/ber.csv
+```
+
+The `ofdm_qam` waveform is CP-OFDM with random BPSK, QPSK, 16QAM, 64QAM or 256QAM data (constellations of 3GPP TS 38.211 clause 5.1, real BPSK). `spectra-sim examples show sigint_ofdm_qam` prints a scenario using it. `ber` runs samples, white noise, prefix removal, transform and hard decisions, and writes the measured error rate next to the exact one. Synchronization is ideal and the channel is flat: no multipath, frequency offset or channel coding.
+
 ### Scenes over time
 
 A scenario with a `scene` block describes several objects that move. `spectra-sim examples show scene_two_drones` prints a complete one.
@@ -202,7 +210,7 @@ Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kv
 
 ## What's new in 0.8.0
 
-Scenes with several moving emitters and targets: see [Scenes over time](#scenes-over-time). Not yet released.
+Scenes with several moving emitters and targets: see [Scenes over time](#scenes-over-time). CP-OFDM with QAM data and bit error rate curves: see [OFDM and bit error rates](#ofdm-and-bit-error-rates). Not yet released.
 
 ## What's new in 0.7.0
 
