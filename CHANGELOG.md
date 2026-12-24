@@ -9,6 +9,7 @@
 - Scene `capture`: an I/Q snapshot of all emitters at every step.
 - SigMF export now fills `annotations`: emitter label, sample range and frequency edges, one box per pulse for pulse trains.
 - `micro-doppler` command and `simulate_micro_doppler`: slow-time echo of a rotor drone or a flapping bird, with spectrogram and truth; `micro_doppler_quadcopter` and `micro_doppler_bird` examples.
+- Detection: `radar.detection` in scenes adds a cell-averaging CFAR decision and the exact Swerling I probability to every dwell; `ca_cfar` for power profiles. `scene_two_drones` uses it.
 - Coverage maps: a `coverage` block and the `coverage` command give the best server, received power, SNR and SINR on a grid, as CSV, KML and WGS 84 GeoTIFF files. `coverage_urban` example; Spectra Studio shows the map.
 
 ## 0.7.0 (unreleased)

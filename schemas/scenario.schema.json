@@ -185,6 +185,28 @@
       ],
       "type": "string"
     },
+    "CfarSpec": {
+      "additionalProperties": false,
+      "description": "Detector of one radar dwell.",
+      "properties": {
+        "pfa": {
+          "description": "Probability of false alarm per resolution cell.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_cells": {
+          "description": "Noise-only cells averaged to estimate the noise power.",
+          "format": "uint16",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pfa",
+        "reference_cells"
+      ],
+      "type": "object"
+    },
     "CooperativeIdentity": {
       "additionalProperties": false,
       "properties": {
@@ -920,6 +942,17 @@
       "properties": {
         "config": {
           "$ref": "#/definitions/RadarConfig"
+        },
+        "detection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CfarSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "CFAR detector applied to every dwell."
         },
         "sensor_ids": {
           "items": {

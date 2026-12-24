@@ -255,9 +255,10 @@ function showScene(out, scene) {
         step.links.map((l) => [l.emitter_id, l.receiver_id, l.distance_m,
           l.received_power_dbm, l.snr_db, l.sinr_db, l.doppler_hz])),
       element("h2", "Radar measurements"),
-      table(["Sensor", "Target", "Range (m)", "Azimuth (deg)", "Radial velocity (m/s)", "SNR (dB)"],
+      table(["Sensor", "Target", "Range (m)", "Azimuth (deg)", "Radial velocity (m/s)", "SNR (dB)", "Detected"],
         step.detections.map((d) => [d.sensor_id, d.target_id, d.measured.range_m,
-          d.measured.azimuth_deg, d.measured.radial_velocity_mps, d.measured.snr_db])));
+          d.measured.azimuth_deg, d.measured.radial_velocity_mps, d.measured.snr_db,
+          d.detection ? (d.detection.detected ? "yes" : "no") : "-"])));
     const spectrum = scene.spectra[Number(slider.value)];
     if (spectrum) {
       const image = element("img", undefined, "plot");
