@@ -93,6 +93,24 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | antenna patterns | all jobs | isotropic: validated reference; Gaussian, elliptical, tabulated: validated with warnings | analytic main-lobe approximations / user-supplied tables |
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
 | `rcs_constant` | C-UAS | validated with warnings | Swerling I in the sensor frame only, no aspect dependence |
+| 3GPP sensing target RCS (`SensingTargetModel`) | Rust library only | not part of the validity report yet | TR 38.901 clause 7.9.2 as implemented by Sionna RT 2.2.1 |
+| `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
+| `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
+
+### Sensing target RCS (3GPP TR 38.901)
+
+The library gives the radar cross-section of the single scattering point targets of TR 38.901 clause 7.9.2: small and large UAV, human (both RCS models), vehicle and AGV. Directions are in the target body frame (`x` forward, `y` left, `z` up) and point away from the target, so monostatic and bistatic geometries use the same call.
+
+```rust
+use spectra_sim::{DeterministicRng, SensingTargetModel, Vec3};
+
+let front = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
+let mean_dbsm = SensingTargetModel::Vehicle.mean_rcs_dbsm(front, front)?;
+let mut rng = DeterministicRng::new(42);
+let rcs_dbsm = mean_dbsm + SensingTargetModel::Vehicle.draw_fluctuation_db(&mut rng)?;
+```
+
+`monostatic_rcs_dbsm` takes the target attitude (`KinematicState`) and a sensor position in ENU. Scenario files do not select these models yet: `rcs_m2` is still used by `cuas`. Multiple scattering points, the cross-polarisation terms and the sensing channel itself are not modelled.
 | Irregular Terrain Model (`itm_point_to_point`) | Rust library only | not part of the validity report yet | NTIA ITM, point-to-point mode; matches the reference C++ results |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |

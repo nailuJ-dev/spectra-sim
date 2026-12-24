@@ -50,6 +50,15 @@ Range resolution is approximated by `c/(2B)`. Radial-velocity resolution uses wa
 
 The C-UAS sensor frame simulates one dwell of that solution. The radar cross-section follows Swerling I (exponential around the target mean), ideal coherent integration multiplies the SNR by the time-bandwidth product `B T`, and range, radial velocity and angle receive Gaussian errors of standard deviation `resolution / sqrt(2 SNR)` (angles further divided by a monopulse slope of 1.6), held at one cell or less below 0 dB. `snr_db` stays referred to the bandwidth before integration. No detection threshold is applied. `radar_truth.json` remains noise-free, and `rf_burstiness` and `angular_rate_dps` are scenario inputs rather than measurements.
 
+## Sensing target RCS
+
+TR 38.901 clause 7.9.2 writes the radar cross-section as `sigma_M sigma_D sigma_S`.
+
+* Aspect independent targets (small UAV, human model 1): `10 lg(sigma_M sigma_D) = 10 lg(sigma_M) - 3 sin(beta/2)`, `beta` being the angle between the directions to the transmitter and to the receiver.
+* Aspect dependent targets: the bisector of those directions selects a lobe by zenith and azimuth. The lobe value is `G_max - min(min(12((theta-theta_c)/theta_3dB)^2, sigma_max) + min(12((phi-phi_c)/phi_3dB)^2, sigma_max), sigma_max)`; roof and bottom lobes have no azimuth term. The bistatic value is `max(lobe - k1 sin(k2 beta/2) + 5 log10(cos(beta/2)), G_max - sigma_max)`.
+* Fluctuation: `10 lg(sigma_S)` is Gaussian with standard deviation `s` and mean `-ln(10) s^2 / 20`, which gives a unit linear mean, and is truncated at the mean plus `3 s`.
+
+The tables and formulas follow the Sionna RT 2.2.1 implementation, against which the tests compare `sigma_M sigma_D`. They have not yet been checked line by line against the ETSI publication.
 ## Irregular terrain
 
 `itm_point_to_point` translates the point-to-point mode of the NTIA Irregular Terrain Model. The profile gives the horizons, effective antenna heights and the terrain irregularity `delta h`; the reference attenuation is then a line-of-sight, diffraction or troposcatter value, and the variability model adds the climate, time, location and situation statistics. The basic transmission loss is that attenuation plus `32.45 + 20 log10(f/MHz) + 20 log10(d/km)` dB, between isotropic antennas.

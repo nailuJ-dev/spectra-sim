@@ -17,6 +17,7 @@
 - ISAC coherent time includes the NR normal cyclic prefix.
 
 ### Added
+- `SensingTargetModel`: radar cross-section of the 3GPP TR 38.901 single scattering point targets (UAV, human, vehicle, AGV), monostatic and bistatic.
 - `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
 - The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
 - `itm_point_to_point`: the NTIA Irregular Terrain Model (point-to-point mode) over a user-provided terrain profile.

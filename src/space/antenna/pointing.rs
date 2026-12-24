@@ -87,6 +87,24 @@ pub fn target_direction_in_body(
         .sub_vec(state.position_enu_m)
         .normalized()?;
 
+    let (forward, right, up) = body_axes(state)?;
+
+    let forward_component = los.dot(forward);
+    let right_component = los.dot(right);
+    let up_component = los.dot(up);
+    let off_axis = forward_component.clamp(-1.0, 1.0).acos();
+    let horizontal = right_component.atan2(forward_component);
+    let vertical = up_component.atan2(forward_component);
+
+    Ok(BodyDirection {
+        off_axis_rad: off_axis,
+        horizontal_angle_rad: horizontal,
+        vertical_angle_rad: vertical,
+    })
+}
+
+/// Body forward, right and up unit vectors in ENU for the platform attitude.
+pub(crate) fn body_axes(state: KinematicState) -> Result<(Vec3, Vec3, Vec3)> {
     let yaw = state.yaw_deg.to_radians();
     let pitch = state.pitch_deg.to_radians();
     let roll = state.roll_deg.to_radians();
@@ -109,19 +127,7 @@ pub fn target_direction_in_body(
     // Positive aerospace roll rotates the right axis downward.
     let right = right_zero.scale(cos_roll).sub_vec(up_zero.scale(sin_roll));
     let up = up_zero.scale(cos_roll).add_vec(right_zero.scale(sin_roll));
-
-    let forward_component = los.dot(forward);
-    let right_component = los.dot(right);
-    let up_component = los.dot(up);
-    let off_axis = forward_component.clamp(-1.0, 1.0).acos();
-    let horizontal = right_component.atan2(forward_component);
-    let vertical = up_component.atan2(forward_component);
-
-    Ok(BodyDirection {
-        off_axis_rad: off_axis,
-        horizontal_angle_rad: horizontal,
-        vertical_angle_rad: vertical,
-    })
+    Ok((forward, right, up))
 }
 
 pub fn effective_directional_gain_dbi(
