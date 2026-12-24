@@ -83,15 +83,15 @@ jobs:
         run: |
           set -euo pipefail
           unpack="$(mktemp -d)"
-          tar -xzf target/package/spectra-sim-0.6.0.crate -C "$unpack"
-          cargo install --locked --path "$unpack/spectra-sim-0.6.0" --root "$unpack/install"
-          test "$("$unpack/install/bin/spectra-sim" --version)" = "spectra-sim 0.6.0"
+          tar -xzf target/package/spectra-sim-0.7.0.crate -C "$unpack"
+          cargo install --locked --path "$unpack/spectra-sim-0.7.0" --root "$unpack/install"
+          test "$("$unpack/install/bin/spectra-sim" --version)" = "spectra-sim 0.7.0"
           "$unpack/install/bin/spectra-sim" examples list
       - name: Build and smoke-test local container
         run: |
           set -euo pipefail
           docker build --build-arg SPECTRA_SOURCE_REVISION="$GITHUB_SHA" -t spectra-sim:qualification .
-          test "$(docker run --rm --network none spectra-sim:qualification --version)" = "spectra-sim 0.6.0"
+          test "$(docker run --rm --network none spectra-sim:qualification --version)" = "spectra-sim 0.7.0"
           docker run --rm --network none spectra-sim:qualification examples list
       - run: python3 -m unittest discover -s tools/tests -v
       - run: cargo metadata --locked --format-version 1 > cargo-dependency-inventory.json
@@ -99,7 +99,7 @@ jobs:
         with:
           name: package-qualification
           path: |
-            target/package/spectra-sim-0.6.0.crate
+            target/package/spectra-sim-0.7.0.crate
             cargo-dependency-inventory.json
           if-no-files-found: error
 
@@ -174,14 +174,14 @@ jobs:
           VIRTUAL_ENV: ${{ github.workspace }}/.venv-bindings
       - run: .venv-bindings/bin/pytest bindings/python/tests
       - run: .venv-bindings/bin/maturin build --release --locked -m bindings/python/Cargo.toml --out artifacts/wheels
-      - run: python3 tools/check_wheel.py artifacts/wheels 0.6.0
+      - run: python3 tools/check_wheel.py artifacts/wheels 0.7.0
       - name: Install the built wheel in a separate environment
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/spectra-wheel-smoke"
           "$RUNNER_TEMP/spectra-wheel-smoke/bin/pip" install --disable-pip-version-check artifacts/wheels/*.whl
           cd "$RUNNER_TEMP"
-          spectra-wheel-smoke/bin/python -c 'import spectra_sim; assert spectra_sim.__version__ == "0.6.0"'
+          spectra-wheel-smoke/bin/python -c 'import spectra_sim; assert spectra_sim.__version__ == "0.7.0"'
 
   supply-chain:
     runs-on: ubuntu-latest
@@ -212,7 +212,7 @@ jobs:
         run: |
           set -euo pipefail
           data="$(mktemp -d)"
-          printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar orekit-sidecar/target/spectra-orekit-sidecar-0.6.0.jar > "$data/health.json"
+          printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar orekit-sidecar/target/spectra-orekit-sidecar-0.7.0.jar > "$data/health.json"
           python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["ok"] and r["dataConfigured"]' "$data/health.json"
 
   # Compare against the exact 0.5.0 main baseline before this consolidation.

@@ -141,15 +141,28 @@ pub fn scenario_validity_ledger(scenario: &Scenario) -> ValidityLedger {
             ModelMaturity::ValidatedReference,
             None,
         );
-        catalog.model(
-            "rcs_constant",
-            "Constant radar cross-section per target",
-            ModelMaturity::ValidatedWithWarnings,
-            Some(ValidityIssue::warning(
-                "radar",
-                "Mean RCS is constant per target with no aspect dependence; only the C-UAS sensor frame applies Swerling I fluctuation",
-            )),
-        );
+        let sensing_model = scenario
+            .target(&job.target_id)
+            .ok()
+            .and_then(|target| target.sensing_model);
+        if sensing_model.is_some() {
+            catalog.model(
+                "rcs_3gpp_38901",
+                "3GPP TR 38.901 clause 7.9.2 single scattering point RCS",
+                ModelMaturity::ValidatedReference,
+                None,
+            );
+        } else {
+            catalog.model(
+                "rcs_constant",
+                "Constant radar cross-section per target",
+                ModelMaturity::ValidatedWithWarnings,
+                Some(ValidityIssue::warning(
+                    "radar",
+                    "Mean RCS is constant per target with no aspect dependence; only the C-UAS sensor frame applies Swerling I fluctuation",
+                )),
+            );
+        }
         catalog.model(
             "array_angle_resolution",
             "Uniform linear array aperture resolution, asin(lambda / aperture)",
@@ -181,6 +194,9 @@ pub fn scenario_validity_ledger(scenario: &Scenario) -> ValidityLedger {
     }
 
     let mut ledger = catalog.ledger;
+    for issue in scenario.terrain_link_issues() {
+        ledger.push(issue);
+    }
     ledger.push(ValidityIssue::warning(
         "dataset",
         "synthetic data: not field-validated",
@@ -248,6 +264,21 @@ impl Catalog {
                 "Rician fading with log-normal shadowing",
                 ModelMaturity::ValidatedWithWarnings,
                 Some(idealised_propagation_warning()),
+            ),
+            PropagationModel::Itm { .. } => self.model(
+                "itm_point_to_point",
+                "NTIA Irregular Terrain Model, point-to-point mode",
+                ModelMaturity::ValidatedReference,
+                None,
+            ),
+            PropagationModel::FixedExcess { .. } => self.model(
+                "fixed_excess_loss",
+                "Loss relative to free space supplied by the user",
+                ModelMaturity::ValidatedWithWarnings,
+                Some(ValidityIssue::warning(
+                    "propagation",
+                    "accuracy is that of the supplied value",
+                )),
             ),
         }
     }

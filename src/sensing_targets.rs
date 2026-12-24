@@ -12,7 +12,9 @@ use crate::space::body_axes;
 use crate::{DeterministicRng, KinematicState, Result, SimError, Vec3};
 
 /// Target types and RCS models of the standard that use one scattering point.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum SensingTargetModel {
     /// Small UAV (0.3 m x 0.4 m x 0.2 m), aspect independent.

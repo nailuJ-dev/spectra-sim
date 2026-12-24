@@ -59,6 +59,7 @@ TR 38.901 clause 7.9.2 writes the radar cross-section as `sigma_M sigma_D sigma_
 * Fluctuation: `10 lg(sigma_S)` is Gaussian with standard deviation `s` and mean `-ln(10) s^2 / 20`, which gives a unit linear mean, and is truncated at the mean plus `3 s`.
 
 The tables and formulas follow the Sionna RT 2.2.1 implementation, against which the tests compare `sigma_M sigma_D`. They have not yet been checked line by line against the ETSI publication.
+
 ## Irregular terrain
 
 `itm_point_to_point` translates the point-to-point mode of the NTIA Irregular Terrain Model. The profile gives the horizons, effective antenna heights and the terrain irregularity `delta h`; the reference attenuation is then a line-of-sight, diffraction or troposcatter value, and the variability model adds the climate, time, location and situation statistics. The basic transmission loss is that attenuation plus `32.45 + 20 log10(f/MHz) + 20 log10(d/km)` dB, between isotropic antennas.
@@ -74,3 +75,9 @@ For rotating targets, the reference model derives rotor-tip speed from rotor rad
 The ISAC layer derives sensing observables from carrier frequency, occupied bandwidth, subcarrier spacing, coherent OFDM symbol count and array aperture. The coherent time assumes the NR normal cyclic prefix, `15 symbols / (14 subcarrier spacing)`. The Rust implementation is intentionally waveform-level analytical physics, not a complete 3GPP RAN simulator.
 
 5G-LENA can be used to provide realistic NR configuration and network dynamics, while Sionna RT can provide site-specific radio propagation. Neither is required by the core.
+
+## Terrain and sensing targets in scenarios
+
+The geodetic height of each end of a link is obtained from its ENU position through ECEF, so a distant point sits higher than its tangent-plane `z` by about `d^2 / 2R`. The antenna height above ground is that height minus the bilinearly interpolated terrain. The profile follows the straight East-North line with samples at most one grid spacing apart. The link loss relative to free space is `A = L_ITM - L_fs`; it replaces the propagation term, so the radar equation applies `2A`.
+
+With a sensing model, the truth uses `sigma_M sigma_D` for the monostatic direction and the simulated dwell multiplies it by one log-normal `sigma_S` draw.

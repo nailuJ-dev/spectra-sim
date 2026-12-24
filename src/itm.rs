@@ -17,7 +17,9 @@ const THIRD: f64 = 1.0 / 3.0;
 const MAX_PROFILE_POINTS: usize = 1_000_000;
 
 /// Radio climate of the path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ItmClimate {
     Equatorial,
     ContinentalSubtropical,
@@ -28,14 +30,18 @@ pub enum ItmClimate {
     MaritimeTemperateOverSea,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ItmPolarization {
     Horizontal,
     Vertical,
 }
 
 /// How time, location and situation variability are combined.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ItmVariabilityMode {
     SingleMessage,
     Accidental,

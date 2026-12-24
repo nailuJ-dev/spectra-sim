@@ -101,11 +101,18 @@ pub fn simulate_monostatic_radar_with_propagation(
     )?;
     let round_trip_excess_loss_db = 2.0 * one_way.excess_loss_db;
 
+    let rcs_m2 = match target.sensing_model {
+        Some(model) => {
+            db_to_linear(model.monostatic_rcs_dbsm(target.state, sensor.position_enu_m)?)
+        }
+        None => target.rcs_m2,
+    };
+
     let tx_watts = 10.0_f64.powf((config.tx_power_dbm - 30.0) / 10.0);
     let gt = db_to_linear(tx_gain_dbi);
     let gr = db_to_linear(rx_gain_dbi);
     let losses = db_to_linear(config.system_loss_db + round_trip_excess_loss_db);
-    let numerator = tx_watts * gt * gr * lambda.powi(2) * target.rcs_m2.max(1e-12);
+    let numerator = tx_watts * gt * gr * lambda.powi(2) * rcs_m2.max(1e-12);
     let denominator = (4.0 * std::f64::consts::PI).powi(3) * range.powi(4) * losses;
     let received_watts = (numerator / denominator).max(1e-300);
     let received_dbm = 10.0 * (received_watts * 1_000.0).log10();
@@ -148,7 +155,7 @@ pub fn simulate_monostatic_radar_with_propagation(
         doppler_hz: doppler,
         doppler_spread_hz: micro_span.min(f32::MAX as f64) as f32,
         micro_doppler_index: micro_index,
-        rcs_m2: target.rcs_m2,
+        rcs_m2,
         range_resolution_m: range_resolution,
         velocity_resolution_mps: velocity_resolution,
         angle_resolution_deg: angle_resolution,

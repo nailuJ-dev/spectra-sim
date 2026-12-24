@@ -93,10 +93,22 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | antenna patterns | all jobs | isotropic: validated reference; Gaussian, elliptical, tabulated: validated with warnings | analytic main-lobe approximations / user-supplied tables |
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
 | `rcs_constant` | C-UAS | validated with warnings | Swerling I in the sensor frame only, no aspect dependence |
-| 3GPP sensing target RCS (`SensingTargetModel`) | Rust library only | not part of the validity report yet | TR 38.901 clause 7.9.2 as implemented by Sionna RT 2.2.1 |
-| Irregular Terrain Model (`itm_point_to_point`) | Rust library only | not part of the validity report yet | NTIA ITM, point-to-point mode; matches the reference C++ results |
+| 3GPP sensing target RCS (`SensingTargetModel`) | `cuas`, with `sensing_model` on the target | validated reference | TR 38.901 clause 7.9.2 as implemented by Sionna RT 2.2.1 |
+| Irregular Terrain Model (`itm_point_to_point`) | `sigint` and `cuas`, with `"kind": "itm"` | validated reference | NTIA ITM, point-to-point mode; matches the reference C++ results |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
+
+### Terrain and sensing targets in scenarios
+
+`spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.
+
+* `"propagation": {"kind": "itm", ...}` computes each link with the Irregular Terrain Model. The radar applies the loss on both legs.
+* `"terrain"` is a regular grid of ground heights in the East-North plane: `west_m` and `south_m` of the south-west post, `spacing_m`, `columns`, `rows` and `elevations_m` (row by row from the south, each row from the west). Heights use the same datum as `origin.altitude_m`.
+* Antenna heights above ground come from the positions and the terrain, curvature of the Earth included. They must be 0.5 m to 3000 m, and every link must stay inside the grid.
+* `"sensing_model"` on a target is `uav_small`, `uav_large`, `human`, `human_directional`, `vehicle` or `agv`. The radar truth uses the mean RCS for the sensor direction, and the simulated dwell draws the standard's log-normal fluctuation instead of Swerling I. `rcs_m2` must still be present and is ignored.
+* `"kind": "fixed_excess"` with `excess_loss_db` applies a one-way loss relative to free space that you measured or computed elsewhere.
+
+ITM is not intended for paths shorter than 1 km or for very close horizons. The validity report repeats its warnings, so read it before using a result.
 
 ### Sensing target RCS (3GPP TR 38.901)
 
@@ -111,7 +123,7 @@ let mut rng = DeterministicRng::new(42);
 let rcs_dbsm = mean_dbsm + SensingTargetModel::Vehicle.draw_fluctuation_db(&mut rng)?;
 ```
 
-`monostatic_rcs_dbsm` takes the target attitude (`KinematicState`) and a sensor position in ENU. Scenario files do not select these models yet: `rcs_m2` is still used by `cuas`. Multiple scattering points, the cross-polarisation terms and the sensing channel itself are not modelled.
+`monostatic_rcs_dbsm` takes the target attitude (`KinematicState`) and a sensor position in ENU. In a scenario file, set `sensing_model` on a target to use these models instead of `rcs_m2`. Multiple scattering points, the cross-polarisation terms and the sensing channel itself are not modelled.
 
 ### Terrain propagation (Irregular Terrain Model)
 
@@ -149,7 +161,7 @@ let prediction = itm_point_to_point(&profile, &link, &median)?;
 println!("{:.1} dB ({:?})", prediction.basic_transmission_loss_db, prediction.mode);
 ```
 
-The library does not download terrain: you provide the profile. The area mode is not included, and scenario files cannot select this model yet. Check `warnings` in the result before using it.
+The library does not download terrain: you provide the profile. The area mode is not included. Check `warnings` in the result before using it.
 
 This is a modified version (Rust translation, 2026-12-24) of the [ITM software](https://github.com/NTIA/itm) created by the National Telecommunications and Information Administration (NTIA). NTIA provides it "as is", without warranty.
 
@@ -165,7 +177,11 @@ The config names the TLE, the ground station (WGS-84 latitude, longitude, height
 
 Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kvn` or `.xml`) to propagate a CCSDS OMM, which also covers catalog numbers above 99999.
 
-## Unreleased
+## What's new in 0.7.0
+
+Scenario files can now select the Irregular Terrain Model over a terrain grid and the 3GPP TR 38.901 target RCS models. See [Terrain and sensing targets in scenarios](#terrain-and-sensing-targets-in-scenarios). Not yet released.
+
+Also since 0.6.0:
 
 * Spectra Studio (`spectra-sim studio`).
 * Physics fixes: sampled noise level, AGC, layered media, Fresnel refraction, Nyquist checks, UT1-UTC across leap seconds. Numeric outputs differ from 0.6.0.

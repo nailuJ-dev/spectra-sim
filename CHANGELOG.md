@@ -1,4 +1,4 @@
-## Unreleased
+## 0.7.0 (unreleased)
 
 ### Fixed
 - The C-UAS sensor frame and candidate track are now simulated measurements (Swerling I fluctuation, range, velocity and angle errors, line-of-sight velocity only) instead of copies of the ground truth.
@@ -17,15 +17,19 @@
 - ISAC coherent time includes the NR normal cyclic prefix.
 
 ### Added
-- `SensingTargetModel`: radar cross-section of the 3GPP TR 38.901 single scattering point targets (UAV, human, vehicle, AGV), monostatic and bistatic.
 - `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
 - The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
+- Scenario files can select the Irregular Terrain Model (`"kind": "itm"`) over a `terrain` grid, and a 3GPP TR 38.901 RCS model per target (`sensing_model`).
+- `"kind": "fixed_excess"` propagation, a one-way loss relative to free space.
+- `TerrainGrid`, `Scenario::itm_link` and `Scenario::link_propagation`, and the `cuas_uav_terrain` example.
+- `SensingTargetModel`: radar cross-section of the 3GPP TR 38.901 single scattering point targets (UAV, human, vehicle, AGV), monostatic and bistatic.
 - `itm_point_to_point`: the NTIA Irregular Terrain Model (point-to-point mode) over a user-provided terrain profile.
 - `space-pass` accepts a CCSDS OMM (`.json`, `.kvn`, `.xml`) in place of a TLE.
 - `space-pass --eop-predictions` uses the `finals2000A` prediction rows.
 
 ### Compatibility
-- SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Field names and schemas are unchanged.
+- SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Existing scenario files and result field names are unchanged; the scenario schema gains optional fields.
+- Rust API: `Scenario` has a new `terrain` field, `Target` a new `sensing_model` field, and `PropagationModel` two new variants. Code that builds these structs or matches the enum exhaustively must be updated.
 - `propagate_stack` returns different gains for stacks with two or more layers, or at oblique incidence.
 
 ## 0.6.0
