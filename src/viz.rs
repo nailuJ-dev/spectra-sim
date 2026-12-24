@@ -18,7 +18,7 @@ const MAX_SPECTRUM_POINTS: usize = 2048;
 
 const MARGIN_LEFT: f64 = 70.0;
 const MARGIN_RIGHT: f64 = 20.0;
-const MARGIN_TOP: f64 = 36.0;
+const MARGIN_TOP: f64 = 48.0;
 const MARGIN_BOTTOM: f64 = 50.0;
 const WIDTH: f64 = 640.0;
 const HEIGHT: f64 = 400.0;
