@@ -94,6 +94,7 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
 | `rcs_constant` | C-UAS | validated with warnings | Swerling I in the sensor frame only, no aspect dependence |
 | 3GPP sensing target RCS (`SensingTargetModel`) | Rust library only | not part of the validity report yet | TR 38.901 clause 7.9.2 as implemented by Sionna RT 2.2.1 |
+| Irregular Terrain Model (`itm_point_to_point`) | Rust library only | not part of the validity report yet | NTIA ITM, point-to-point mode; matches the reference C++ results |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
 
@@ -111,9 +112,6 @@ let rcs_dbsm = mean_dbsm + SensingTargetModel::Vehicle.draw_fluctuation_db(&mut 
 ```
 
 `monostatic_rcs_dbsm` takes the target attitude (`KinematicState`) and a sensor position in ENU. Scenario files do not select these models yet: `rcs_m2` is still used by `cuas`. Multiple scattering points, the cross-polarisation terms and the sensing channel itself are not modelled.
-| Irregular Terrain Model (`itm_point_to_point`) | Rust library only | not part of the validity report yet | NTIA ITM, point-to-point mode; matches the reference C++ results |
-| `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
-| `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
 
 ### Terrain propagation (Irregular Terrain Model)
 
