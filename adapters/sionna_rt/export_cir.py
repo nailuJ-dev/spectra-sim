@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export a reproducible Sionna RT channel impulse response as JSON.
 
-This adapter is optional and out-of-process. It requires Sionna RT 2.0.1.
+This adapter is optional and out-of-process. It requires Sionna RT 2.2.1.
 """
 from __future__ import annotations
 import argparse, json
@@ -26,6 +26,8 @@ def main() -> None:
     ap.add_argument('--rx-velocity', type=vec3, default=[0.0,0.0,0.0])
     ap.add_argument('--max-depth', type=int, default=4)
     ap.add_argument('--seed', type=int, default=41)
+    ap.add_argument('--tx-pattern', choices=['iso','dipole','tr38901'], default='tr38901')
+    ap.add_argument('--rx-pattern', choices=['iso','dipole','tr38901'], default='dipole')
     ap.add_argument('--out', required=True)
     args=ap.parse_args()
     if not np.isfinite(args.frequency_hz) or args.frequency_hz <= 0:
@@ -38,8 +40,8 @@ def main() -> None:
 
     scene=load_scene(args.scene)
     scene.frequency=args.frequency_hz
-    scene.tx_array=PlanarArray(num_rows=1,num_cols=1,vertical_spacing=0.5,horizontal_spacing=0.5,pattern='tr38901',polarization='V')
-    scene.rx_array=PlanarArray(num_rows=1,num_cols=1,vertical_spacing=0.5,horizontal_spacing=0.5,pattern='dipole',polarization='V')
+    scene.tx_array=PlanarArray(num_rows=1,num_cols=1,vertical_spacing=0.5,horizontal_spacing=0.5,pattern=args.tx_pattern,polarization='V')
+    scene.rx_array=PlanarArray(num_rows=1,num_cols=1,vertical_spacing=0.5,horizontal_spacing=0.5,pattern=args.rx_pattern,polarization='V')
     tx=Transmitter(name='spectra_tx',position=args.tx)
     rx=Receiver(name='spectra_rx',position=args.rx)
     tx.velocity=args.tx_velocity
@@ -58,11 +60,10 @@ def main() -> None:
         'coefficients_real':np.asarray(a.real).tolist(),
         'coefficients_imag':np.asarray(a.imag).tolist(),
         'delays_s':np.asarray(tau).tolist(),
+        'doppler_hz':np.asarray(paths.doppler).tolist(),
+        'tx_pattern':args.tx_pattern,
+        'rx_pattern':args.rx_pattern,
     }
-    doppler=getattr(paths,'doppler',None)
-    if doppler is not None:
-        try: payload['doppler_hz']=np.asarray(doppler).tolist()
-        except Exception: pass
     out=Path(args.out); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(payload,indent=2))
 

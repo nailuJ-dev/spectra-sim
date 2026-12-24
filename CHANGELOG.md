@@ -5,6 +5,8 @@
 - The AGC levels the total signal plus noise power instead of the signal alone, so low-SNR captures no longer saturate the ADC.
 - `propagate_stack` now follows refraction and includes all multiple reflections; it previously applied each interface at the incidence angle and ignored reflections.
 - The Sionna RT adapter applies the same noise and AGC rules.
+- The Sionna RT adapter applies the Doppler shift of each path, keeps fractional-sample delays and applies the scenario antenna losses. It rejects a CIR traced at another frequency.
+- Sionna RT 2.2.1 replaces 2.0.1. The exporter gains `--tx-pattern` and `--rx-pattern`.
 
 ### Compatibility
 - SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Field names and schemas are unchanged.
