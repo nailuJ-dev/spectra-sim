@@ -787,6 +787,17 @@
       "additionalProperties": false,
       "description": "Time sampling, motion and sensors of a scene.",
       "properties": {
+        "capture": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SceneCaptureSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "I/Q snapshot holding every emitter, taken at every step."
+        },
         "duration_s": {
           "format": "double",
           "type": "number"
@@ -817,6 +828,31 @@
       "required": [
         "duration_s",
         "step_s"
+      ],
+      "type": "object"
+    },
+    "SceneCaptureSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "center_frequency_hz": {
+          "description": "Tuning frequency of the receiver.",
+          "format": "double",
+          "type": "number"
+        },
+        "receiver_id": {
+          "type": "string"
+        },
+        "samples": {
+          "description": "Complex samples per step, at the sample rate of the receiver.",
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "center_frequency_hz",
+        "receiver_id",
+        "samples"
       ],
       "type": "object"
     },

@@ -2,6 +2,30 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "CaptureSignal": {
+      "additionalProperties": false,
+      "description": "One emitter inside an I/Q snapshot.",
+      "properties": {
+        "emitter_id": {
+          "type": "string"
+        },
+        "frequency_offset_hz": {
+          "description": "Baseband frequency of its carrier, Doppler and oscillator offset included.",
+          "format": "double",
+          "type": "number"
+        },
+        "received_power_dbm": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "emitter_id",
+        "frequency_offset_hz",
+        "received_power_dbm"
+      ],
+      "type": "object"
+    },
     "EntityKind": {
       "enum": [
         "emitter",
@@ -27,6 +51,72 @@
         "id",
         "kind",
         "state"
+      ],
+      "type": "object"
+    },
+    "IqCaptureOut": {
+      "additionalProperties": false,
+      "properties": {
+        "adc_bits": {
+          "description": "ADC resolution used by the quantizer.",
+          "format": "uint8",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "center_frequency_hz": {
+          "format": "double",
+          "type": "number"
+        },
+        "full_scale_v": {
+          "description": "ADC full-scale voltage represented by a normalized sample magnitude of 1.",
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "sample_rate_hz": {
+          "format": "double",
+          "type": "number"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/definitions/IqSampleOut"
+          },
+          "type": "array"
+        },
+        "timestamp_ms": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "adc_bits",
+        "center_frequency_hz",
+        "full_scale_v",
+        "id",
+        "sample_rate_hz",
+        "samples",
+        "timestamp_ms"
+      ],
+      "type": "object"
+    },
+    "IqSampleOut": {
+      "additionalProperties": false,
+      "properties": {
+        "i": {
+          "format": "float",
+          "type": "number"
+        },
+        "q": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "i",
+        "q"
       ],
       "type": "object"
     },
@@ -184,6 +274,37 @@
       ],
       "type": "object"
     },
+    "SceneCapture": {
+      "additionalProperties": false,
+      "properties": {
+        "clipped_sample_fraction": {
+          "format": "float",
+          "type": "number"
+        },
+        "iq": {
+          "$ref": "#/definitions/IqCaptureOut"
+        },
+        "noise_dbm": {
+          "description": "Thermal noise in the sampled bandwidth.",
+          "format": "double",
+          "type": "number"
+        },
+        "signals": {
+          "description": "Emitters present in the samples. Those fully outside the captured band are left out.",
+          "items": {
+            "$ref": "#/definitions/CaptureSignal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "clipped_sample_fraction",
+        "iq",
+        "noise_dbm",
+        "signals"
+      ],
+      "type": "object"
+    },
     "SceneDetection": {
       "additionalProperties": false,
       "properties": {
@@ -269,6 +390,16 @@
     "SceneStep": {
       "additionalProperties": false,
       "properties": {
+        "capture": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SceneCapture"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "detections": {
           "items": {
             "$ref": "#/definitions/SceneDetection"

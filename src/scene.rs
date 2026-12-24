@@ -12,21 +12,26 @@
 use serde::{Deserialize, Serialize};
 
 use crate::export::observe;
-use crate::rf::link_gains_dbi;
+use crate::rf::{highest_frequency_hz, link_gains_dbi, waveform_sample, FrontEnd};
 use crate::{
     db_to_linear, linear_to_db, link_budget, replay_manifest,
     simulate_monostatic_radar_with_propagation, thermal_noise_dbm, DeterministicRng,
     KinematicState, RadarConfig, RadarMeasurement, ReplayManifest, Result, Scenario, SimError,
     Vec3,
 };
+use crate::{Complex64, Emitter, IqCaptureOut, LinkBudget, Receiver};
 
 const MAX_STEPS: usize = 10_000;
 /// Largest number of link budgets and radar measurements of one run.
 const MAX_EVALUATIONS: usize = 200_000;
 const MAX_WAYPOINTS: usize = 10_000;
+const MAX_CAPTURE_SAMPLES: usize = 16_384;
+/// Largest number of samples times emitters of one run.
+const MAX_CAPTURE_WORK: usize = 1 << 22;
 const LINK_RNG_DOMAIN: u64 = 0x5343_454E_4C49_4E4B;
 const RADAR_RNG_DOMAIN: u64 = 0x5343_454E_5241_4452;
 const OBSERVE_RNG_DOMAIN: u64 = 0x5343_454E_4F42_5356;
+const CAPTURE_RNG_DOMAIN: u64 = 0x5343_454E_4341_5054;
 
 /// Time sampling, motion and sensors of a scene.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -41,6 +46,44 @@ pub struct Scene {
     /// Receivers that also act as monostatic radars.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radar: Option<SceneRadar>,
+    /// I/Q snapshot holding every emitter, taken at every step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture: Option<SceneCaptureSpec>,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SceneCaptureSpec {
+    pub receiver_id: String,
+    /// Tuning frequency of the receiver.
+    pub center_frequency_hz: f64,
+    /// Complex samples per step, at the sample rate of the receiver.
+    pub samples: usize,
+}
+
+/// One emitter inside an I/Q snapshot.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureSignal {
+    pub emitter_id: String,
+    pub received_power_dbm: f64,
+    /// Baseband frequency of its carrier, Doppler and oscillator offset included.
+    pub frequency_offset_hz: f64,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SceneCapture {
+    pub iq: IqCaptureOut,
+    /// Emitters present in the samples. Those fully outside the captured band
+    /// are left out.
+    pub signals: Vec<CaptureSignal>,
+    /// Thermal noise in the sampled bandwidth.
+    pub noise_dbm: f64,
+    pub clipped_sample_fraction: f32,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -125,6 +168,8 @@ pub struct SceneStep {
     pub entities: Vec<EntityState>,
     pub links: Vec<SceneLink>,
     pub detections: Vec<SceneDetection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture: Option<SceneCapture>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -199,6 +244,24 @@ impl Scene {
                     .saturating_mul(scenario.targets.len()),
             );
         }
+        if let Some(capture) = &self.capture {
+            scenario.receiver(&capture.receiver_id)?;
+            if !(capture.center_frequency_hz.is_finite() && capture.center_frequency_hz > 0.0) {
+                return Err(invalid("capture center_frequency_hz must be positive"));
+            }
+            if capture.samples == 0 || capture.samples > MAX_CAPTURE_SAMPLES {
+                return Err(invalid("capture samples must be 1 to 16384"));
+            }
+            let work = capture
+                .samples
+                .saturating_mul(scenario.emitters.len().max(1))
+                .saturating_mul(steps);
+            if work > MAX_CAPTURE_WORK {
+                return Err(invalid(
+                    "capture samples times emitters times steps must not exceed 4194304",
+                ));
+            }
+        }
         if pairs.saturating_mul(steps) > MAX_EVALUATIONS {
             return Err(invalid("at most 200000 links and detections in one run"));
         }
@@ -266,30 +329,149 @@ fn band_overlap(wanted: (f64, f64), interferer: (f64, f64)) -> f64 {
     (common / interferer.1).clamp(0.0, 1.0)
 }
 
+/// Link budget of emitter `i` at receiver `j`.
+fn budget(
+    scenario: &Scenario,
+    emitter: &Emitter,
+    receiver: &Receiver,
+    i: usize,
+    j: usize,
+) -> Result<LinkBudget> {
+    let (tx_gain_dbi, rx_gain_dbi) = link_gains_dbi(emitter, receiver)?;
+    let propagation = scenario.link_propagation(
+        emitter.state.position_enu_m,
+        receiver.state.position_enu_m,
+        emitter.center_frequency_hz,
+    )?;
+    let mut rng = DeterministicRng::new(derive_seed(scenario.seed ^ LINK_RNG_DOMAIN, 0, i, j));
+    link_budget(
+        emitter.tx_power_dbm,
+        tx_gain_dbi,
+        rx_gain_dbi,
+        emitter.state,
+        receiver.state,
+        emitter.center_frequency_hz,
+        scenario.environment,
+        propagation,
+        &mut rng,
+    )
+}
+
+/// Samples of every emitter at one receiver, for one step.
+fn capture_at(
+    scenario: &Scenario,
+    scene_step: &Scenario,
+    spec: &SceneCaptureSpec,
+    step: usize,
+    t_s: f64,
+) -> Result<SceneCapture> {
+    let j = scene_step
+        .receivers
+        .iter()
+        .position(|v| v.id == spec.receiver_id)
+        .ok_or_else(|| SimError::NotFound(format!("receiver {}", spec.receiver_id)))?;
+    let receiver = &scene_step.receivers[j];
+    let half_band_hz = 0.5 * receiver.sample_rate_hz;
+    let oscillator_hz = spec.center_frequency_hz * receiver.oscillator_ppm * 1.0e-6;
+    // Unit mean power envelope, linear power in mW, frequency and phase.
+    let mut waves = Vec::new();
+    let mut signals = Vec::new();
+    for (i, emitter) in scene_step.emitters.iter().enumerate() {
+        let offset_hz = emitter.center_frequency_hz - spec.center_frequency_hz;
+        if offset_hz.abs() - 0.5 * emitter.bandwidth_hz >= half_band_hz {
+            continue;
+        }
+        let budget = budget(scenario, emitter, receiver, i, j)?;
+        let frequency_hz = offset_hz + budget.doppler_hz + oscillator_hz;
+        if highest_frequency_hz(&emitter.waveform, frequency_hz) > half_band_hz {
+            return Err(SimError::InvalidArgument(format!(
+                "scene: emitter {} crosses the edge of the captured band",
+                emitter.id
+            )));
+        }
+        let mut envelope = (0..spec.samples)
+            .map(|n| {
+                let t = n as f64 / receiver.sample_rate_hz;
+                waveform_sample(&emitter.waveform, t, emitter.bandwidth_hz)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mean =
+            envelope.iter().map(|v| v.magnitude_squared()).sum::<f64>() / spec.samples as f64;
+        // A pulse train can be silent over a short window.
+        if mean > 1.0e-12 {
+            let scale = mean.sqrt().recip();
+            envelope.iter_mut().for_each(|v| *v = v.scale(scale));
+        }
+        waves.push((
+            envelope,
+            db_to_linear(budget.received_power_dbm),
+            frequency_hz,
+            budget.complex_channel.phase(),
+        ));
+        signals.push(CaptureSignal {
+            emitter_id: emitter.id.clone(),
+            received_power_dbm: budget.received_power_dbm,
+            frequency_offset_hz: frequency_hz,
+        });
+    }
+
+    let noise_dbm = thermal_noise_dbm(
+        receiver.sample_rate_hz,
+        scenario.environment.temperature_k,
+        receiver.noise_figure_db,
+    )?;
+    let noise_mw = db_to_linear(noise_dbm);
+    let total_mw = noise_mw + waves.iter().map(|wave| wave.1).sum::<f64>();
+    // The AGC levels the expected total power to the target RMS.
+    let gain = receiver.agc_target_rms / total_mw.sqrt();
+    let noise_std = gain * (0.5 * noise_mw).sqrt();
+    let front_end = FrontEnd::new(receiver);
+    let mut rng =
+        DeterministicRng::new(derive_seed(scenario.seed ^ CAPTURE_RNG_DOMAIN, step, 0, j));
+    let mut phase_noise = 0.0;
+    let mut clipped = 0;
+    let mut samples = Vec::with_capacity(spec.samples);
+    for n in 0..spec.samples {
+        let t = n as f64 / receiver.sample_rate_hz;
+        // One local oscillator: its phase noise is common to all signals.
+        phase_noise += rng.normal(0.0, receiver.phase_noise_rad_std)?;
+        let mut value = Complex64::ZERO;
+        for (envelope, power_mw, frequency_hz, phase) in &waves {
+            let carrier = Complex64::from_polar(
+                gain * power_mw.sqrt(),
+                std::f64::consts::TAU * frequency_hz * t + phase_noise + phase,
+            );
+            value = value + envelope[n] * carrier;
+        }
+        value.re += rng.normal(0.0, noise_std)?;
+        value.im += rng.normal(0.0, noise_std)?;
+        samples.push(front_end.sample(value, &mut clipped));
+    }
+    let timestamp_ms = scenario
+        .timestamp_ms
+        .saturating_add((t_s * 1000.0).round() as u64);
+    Ok(SceneCapture {
+        iq: IqCaptureOut {
+            id: format!("sim-scene-{}-{step}", receiver.id),
+            timestamp_ms,
+            sample_rate_hz: receiver.sample_rate_hz,
+            center_frequency_hz: spec.center_frequency_hz,
+            full_scale_v: receiver.full_scale_v,
+            adc_bits: receiver.adc_bits,
+            samples,
+        },
+        signals,
+        noise_dbm,
+        clipped_sample_fraction: (clipped as f64 / spec.samples as f64) as f32,
+    })
+}
+
 fn links_at(scenario: &Scenario, scene_step: &Scenario) -> Result<Vec<SceneLink>> {
     let mut links = Vec::new();
     for (j, receiver) in scene_step.receivers.iter().enumerate() {
         let mut budgets = Vec::with_capacity(scene_step.emitters.len());
         for (i, emitter) in scene_step.emitters.iter().enumerate() {
-            let (tx_gain_dbi, rx_gain_dbi) = link_gains_dbi(emitter, receiver)?;
-            let propagation = scenario.link_propagation(
-                emitter.state.position_enu_m,
-                receiver.state.position_enu_m,
-                emitter.center_frequency_hz,
-            )?;
-            let mut rng =
-                DeterministicRng::new(derive_seed(scenario.seed ^ LINK_RNG_DOMAIN, 0, i, j));
-            budgets.push(link_budget(
-                emitter.tx_power_dbm,
-                tx_gain_dbi,
-                rx_gain_dbi,
-                emitter.state,
-                receiver.state,
-                emitter.center_frequency_hz,
-                scenario.environment,
-                propagation,
-                &mut rng,
-            )?);
+            budgets.push(budget(scenario, emitter, receiver, i, j)?);
         }
         for (i, (emitter, budget)) in scene_step.emitters.iter().zip(&budgets).enumerate() {
             let bandwidth_hz = emitter.bandwidth_hz.min(receiver.sample_rate_hz);
@@ -411,6 +593,11 @@ pub fn run_scene(scenario: &Scenario) -> Result<SceneRun> {
             links: links_at(scenario, &moved)?,
             entities,
             detections,
+            capture: scene
+                .capture
+                .as_ref()
+                .map(|spec| capture_at(scenario, &moved, spec, step, t_s))
+                .transpose()?,
         });
     }
     let manifest = replay_manifest(scenario, &steps)?;

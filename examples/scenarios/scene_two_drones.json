@@ -262,6 +262,11 @@
         "array_elements": 64,
         "element_spacing_lambda": 0.5
       }
+    },
+    "capture": {
+      "receiver_id": "site-01",
+      "center_frequency_hz": 2438500000.0,
+      "samples": 4096
     }
   }
 }
