@@ -9,7 +9,7 @@ use spectra_sim::artifact_io::{read_regular_bounded, MAX_TRANSFER_BYTES};
 use spectra_sim::formats::{iq_to_npy_bytes, sigmf_data_bytes, sigmf_meta_json};
 use spectra_sim::report::{scenario_validity_ledger, validity_report_markdown};
 use spectra_sim::{
-    sigint_golden_scenario, CuasRun, IqCaptureOut, Result, Scenario, SigintRun, SimError,
+    sigint_golden_scenario, CuasRun, IqCaptureOut, Result, Scenario, SceneRun, SigintRun, SimError,
 };
 
 use super::ExtraFormat;
@@ -104,6 +104,14 @@ pub fn write_cuas_outputs(dir: &Path, run: &CuasRun) -> Result<()> {
     if let Some(value) = &run.isac_scenario {
         write_json(&dir.join("cuas_isac_scenario.json"), value)?;
     }
+    write_json(&dir.join("replay_manifest.json"), &run.manifest)?;
+    Ok(())
+}
+
+/// Writes the artifacts of a scene run into `dir` (created if missing).
+pub fn write_scene_outputs(dir: &Path, run: &SceneRun) -> Result<()> {
+    ensure_dir(dir)?;
+    write_json(&dir.join("scene.json"), &run.steps)?;
     write_json(&dir.join("replay_manifest.json"), &run.manifest)?;
     Ok(())
 }

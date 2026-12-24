@@ -275,6 +275,14 @@
       ],
       "type": "object"
     },
+    "EntityKind": {
+      "enum": [
+        "emitter",
+        "receiver",
+        "target"
+      ],
+      "type": "string"
+    },
     "Environment": {
       "additionalProperties": false,
       "properties": {
@@ -775,6 +783,62 @@
       ],
       "type": "object"
     },
+    "Scene": {
+      "additionalProperties": false,
+      "description": "Time sampling, motion and sensors of a scene.",
+      "properties": {
+        "duration_s": {
+          "format": "double",
+          "type": "number"
+        },
+        "radar": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SceneRadar"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Receivers that also act as monostatic radars."
+        },
+        "step_s": {
+          "format": "double",
+          "type": "number"
+        },
+        "trajectories": {
+          "description": "Entities without a trajectory keep the velocity of their initial state.",
+          "items": {
+            "$ref": "#/definitions/Trajectory"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "duration_s",
+        "step_s"
+      ],
+      "type": "object"
+    },
+    "SceneRadar": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/definitions/RadarConfig"
+        },
+        "sensor_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "config",
+        "sensor_ids"
+      ],
+      "type": "object"
+    },
     "SensingTargetModel": {
       "description": "Target types and RCS models of the standard that use one scattering point.",
       "oneOf": [
@@ -995,6 +1059,30 @@
       ],
       "type": "object"
     },
+    "Trajectory": {
+      "additionalProperties": false,
+      "description": "Waypoints of one entity, joined by straight segments at constant speed. The entity waits at the first point before its time and at the last point after it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/EntityKind"
+        },
+        "waypoints": {
+          "items": {
+            "$ref": "#/definitions/Waypoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "waypoints"
+      ],
+      "type": "object"
+    },
     "Vec3": {
       "additionalProperties": false,
       "properties": {
@@ -1094,6 +1182,23 @@
           "type": "object"
         }
       ]
+    },
+    "Waypoint": {
+      "additionalProperties": false,
+      "properties": {
+        "position_enu_m": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "t_s": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "position_enu_m",
+        "t_s"
+      ],
+      "type": "object"
     }
   },
   "properties": {
@@ -1134,6 +1239,17 @@
         "$ref": "#/definitions/Receiver"
       },
       "type": "array"
+    },
+    "scene": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Scene"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Several entities moving over time, run by [`crate::run_scene`]."
     },
     "schema_version": {
       "type": "string"

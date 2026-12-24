@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     buildings::validate_buildings, AntennaPatternModel, Building, ItmClimate, ItmPolarization,
-    ItmVariabilityMode, Result, SensingTargetModel, SimError, TerrainGrid, Vec3,
+    ItmVariabilityMode, Result, Scene, SensingTargetModel, SimError, TerrainGrid, Vec3,
 };
 
 const MAX_ENTITIES: usize = 4_096;
@@ -609,6 +609,9 @@ pub struct Scenario {
     pub emitters: Vec<Emitter>,
     pub receivers: Vec<Receiver>,
     pub targets: Vec<Target>,
+    /// Several entities moving over time, run by [`crate::run_scene`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<Scene>,
     pub sigint_job: Option<SigintJob>,
     pub cuas_job: Option<CuasJob>,
 }
@@ -633,6 +636,9 @@ impl Scenario {
             None => {}
         }
         validate_buildings(&self.buildings)?;
+        if let Some(scene) = &self.scene {
+            scene.validate(self)?;
+        }
         if self.emitters.len() > MAX_ENTITIES
             || self.receivers.len() > MAX_ENTITIES
             || self.targets.len() > MAX_ENTITIES

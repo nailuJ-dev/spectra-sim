@@ -80,6 +80,7 @@ pub fn replay_manifest<T: Serialize>(scenario: &Scenario, output: &T) -> Result<
 pub enum RunKind {
     Sigint,
     Cuas,
+    Scene,
 }
 
 /// Outcome of re-running a scenario against a stored replay manifest.
@@ -135,6 +136,7 @@ pub fn verify_replay(
     let fresh = match kind {
         RunKind::Sigint => run_sigint(scenario)?.manifest,
         RunKind::Cuas => run_cuas(scenario)?.manifest,
+        RunKind::Scene => crate::run_scene(scenario)?.manifest,
     };
     if fresh.output_sha256 == manifest.output_sha256 {
         return Ok(ReplayVerdict::Match);

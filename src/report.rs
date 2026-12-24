@@ -193,6 +193,21 @@ pub fn scenario_validity_ledger(scenario: &Scenario) -> ValidityLedger {
         }
     }
 
+    if let Some(radar) = scenario
+        .scene
+        .as_ref()
+        .and_then(|scene| scene.radar.as_ref())
+    {
+        catalog.model(
+            "monostatic_radar_equation",
+            "Classical monostatic radar equation (R^4 spreading)",
+            ModelMaturity::ValidatedReference,
+            None,
+        );
+        catalog.antenna(&radar.config.tx_pattern);
+        catalog.antenna(&radar.config.rx_pattern);
+    }
+
     let mut ledger = catalog.ledger;
     for issue in scenario.terrain_link_issues() {
         ledger.push(issue);

@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use spectra_sim::report::scenario_validity_ledger;
 use spectra_sim::viz::{constellation_svg, spectrogram_svg, spectrum_svg};
-use spectra_sim::{run_cuas, run_sigint, Result, Scenario, SimError};
+use spectra_sim::{run_cuas, run_scene, run_sigint, Result, Scenario, SimError};
 
 use super::http::Request;
 use crate::cli::examples;
@@ -121,9 +121,9 @@ pub fn handle(request: &Request, port: u16) -> Response {
 fn run(body: &[u8]) -> Result<Value> {
     let scenario: Scenario = serde_json::from_slice(body)?;
     scenario.validate()?;
-    if scenario.sigint_job.is_none() && scenario.cuas_job.is_none() {
+    if scenario.sigint_job.is_none() && scenario.cuas_job.is_none() && scenario.scene.is_none() {
         return Err(SimError::InvalidArgument(
-            "scenario declares neither sigint_job nor cuas_job".into(),
+            "scenario declares no sigint_job, cuas_job or scene".into(),
         ));
     }
     let ledger = scenario_validity_ledger(&scenario);
@@ -160,6 +160,14 @@ fn run(body: &[u8]) -> Result<Value> {
             "radar_truth": run.radar_measurement,
             "sensor_frame": run.recorded_scenario,
             "isac_truth": run.isac_measurement,
+            "output_sha256": run.manifest.output_sha256,
+        });
+    }
+
+    if scenario.scene.is_some() {
+        let run = run_scene(&scenario)?;
+        out["scene"] = json!({
+            "steps": run.steps,
             "output_sha256": run.manifest.output_sha256,
         });
     }
@@ -206,7 +214,9 @@ mod tests {
             let response = handle(&request("POST", "/api/run", body.as_bytes()), 80);
             assert_eq!(response.status, 200, "{name}");
             let value: Value = serde_json::from_slice(&response.body).expect("json");
-            assert!(value["sigint"].is_object() || value["cuas"].is_object());
+            assert!(["sigint", "cuas", "scene"]
+                .iter()
+                .any(|k| value[*k].is_object()));
             assert!(value["validity"]["ledger"]["models"].is_array());
         }
     }

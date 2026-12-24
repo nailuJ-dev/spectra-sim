@@ -1,0 +1,344 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "EntityKind": {
+      "enum": [
+        "emitter",
+        "receiver",
+        "target"
+      ],
+      "type": "string"
+    },
+    "EntityState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/EntityKind"
+        },
+        "state": {
+          "$ref": "#/definitions/KinematicState"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state"
+      ],
+      "type": "object"
+    },
+    "KinematicState": {
+      "additionalProperties": false,
+      "properties": {
+        "pitch_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "position_enu_m": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "roll_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "velocity_enu_mps": {
+          "$ref": "#/definitions/Vec3"
+        },
+        "yaw_deg": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pitch_deg",
+        "position_enu_m",
+        "roll_deg",
+        "velocity_enu_mps",
+        "yaw_deg"
+      ],
+      "type": "object"
+    },
+    "RadarMeasurement": {
+      "additionalProperties": false,
+      "properties": {
+        "angle_resolution_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "azimuth_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "doppler_hz": {
+          "format": "double",
+          "type": "number"
+        },
+        "doppler_spread_hz": {
+          "format": "float",
+          "type": "number"
+        },
+        "elevation_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "micro_doppler_index": {
+          "format": "float",
+          "type": "number"
+        },
+        "propagation_excess_loss_db": {
+          "description": "Round-trip excess propagation loss beyond the classical free-space R^4 radar equation. It includes explicit environmental excess loss and the selected scenario propagation model on both legs.",
+          "format": "double",
+          "type": "number"
+        },
+        "radial_velocity_mps": {
+          "format": "double",
+          "type": "number"
+        },
+        "range_m": {
+          "format": "double",
+          "type": "number"
+        },
+        "range_resolution_m": {
+          "format": "double",
+          "type": "number"
+        },
+        "rcs_m2": {
+          "format": "double",
+          "type": "number"
+        },
+        "received_power_dbm": {
+          "format": "double",
+          "type": "number"
+        },
+        "rx_effective_gain_dbi": {
+          "format": "double",
+          "type": "number"
+        },
+        "snr_db": {
+          "format": "float",
+          "type": "number"
+        },
+        "tx_effective_gain_dbi": {
+          "format": "double",
+          "type": "number"
+        },
+        "velocity_resolution_mps": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "angle_resolution_deg",
+        "azimuth_deg",
+        "doppler_hz",
+        "doppler_spread_hz",
+        "elevation_deg",
+        "micro_doppler_index",
+        "propagation_excess_loss_db",
+        "radial_velocity_mps",
+        "range_m",
+        "range_resolution_m",
+        "rcs_m2",
+        "received_power_dbm",
+        "rx_effective_gain_dbi",
+        "snr_db",
+        "tx_effective_gain_dbi",
+        "velocity_resolution_mps"
+      ],
+      "type": "object"
+    },
+    "ReplayManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "output_schema_version": {
+          "default": "unversioned",
+          "type": "string"
+        },
+        "output_sha256": {
+          "type": "string"
+        },
+        "scenario_sha256": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "simulator_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "output_sha256",
+        "scenario_sha256",
+        "schema_version",
+        "seed",
+        "simulator_version"
+      ],
+      "type": "object"
+    },
+    "SceneDetection": {
+      "additionalProperties": false,
+      "properties": {
+        "measured": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/RadarMeasurement"
+            }
+          ],
+          "description": "One simulated dwell of it. No detection threshold is applied."
+        },
+        "sensor_id": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "truth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/RadarMeasurement"
+            }
+          ],
+          "description": "Noise-free radar solution."
+        }
+      },
+      "required": [
+        "measured",
+        "sensor_id",
+        "target_id",
+        "truth"
+      ],
+      "type": "object"
+    },
+    "SceneLink": {
+      "additionalProperties": false,
+      "properties": {
+        "delay_s": {
+          "format": "double",
+          "type": "number"
+        },
+        "distance_m": {
+          "format": "double",
+          "type": "number"
+        },
+        "doppler_hz": {
+          "format": "double",
+          "type": "number"
+        },
+        "emitter_id": {
+          "type": "string"
+        },
+        "received_power_dbm": {
+          "format": "double",
+          "type": "number"
+        },
+        "receiver_id": {
+          "type": "string"
+        },
+        "sinr_db": {
+          "description": "Against thermal noise plus the in-band power of the other emitters.",
+          "format": "double",
+          "type": "number"
+        },
+        "snr_db": {
+          "description": "Against thermal noise in the occupied bandwidth.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "delay_s",
+        "distance_m",
+        "doppler_hz",
+        "emitter_id",
+        "received_power_dbm",
+        "receiver_id",
+        "sinr_db",
+        "snr_db"
+      ],
+      "type": "object"
+    },
+    "SceneStep": {
+      "additionalProperties": false,
+      "properties": {
+        "detections": {
+          "items": {
+            "$ref": "#/definitions/SceneDetection"
+          },
+          "type": "array"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/definitions/EntityState"
+          },
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/definitions/SceneLink"
+          },
+          "type": "array"
+        },
+        "t_s": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "detections",
+        "entities",
+        "links",
+        "t_s"
+      ],
+      "type": "object"
+    },
+    "Vec3": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        },
+        "z": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "manifest": {
+      "$ref": "#/definitions/ReplayManifest"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/definitions/SceneStep"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "manifest",
+    "steps"
+  ],
+  "title": "SceneRun",
+  "type": "object"
+}

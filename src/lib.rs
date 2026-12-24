@@ -22,6 +22,7 @@ pub mod replay;
 pub mod report;
 pub mod rf;
 pub mod rng;
+pub mod scene;
 #[cfg(feature = "schema")]
 pub mod schema;
 pub mod scientific_validation;
@@ -53,9 +54,11 @@ pub use replay::*;
 pub use report::*;
 pub use rf::*;
 pub use rng::*;
+pub use scene::*;
 #[cfg(feature = "schema")]
 pub use schema::{
-    cuas_run_schema, pass_config_schema, pass_result_schema, scenario_schema, sigint_run_schema,
+    cuas_run_schema, pass_config_schema, pass_result_schema, scenario_schema, scene_run_schema,
+    sigint_run_schema,
 };
 pub use sensing_targets::*;
 pub use simulator::*;

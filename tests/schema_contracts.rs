@@ -6,7 +6,8 @@ use std::process::Command;
 
 use serde_json::Value;
 use spectra_sim::{
-    cuas_run_schema, pass_config_schema, pass_result_schema, scenario_schema, sigint_run_schema,
+    cuas_run_schema, pass_config_schema, pass_result_schema, scenario_schema, scene_run_schema,
+    sigint_run_schema,
 };
 
 fn repo_path(relative: &str) -> PathBuf {
@@ -34,6 +35,11 @@ fn committed_schemas_are_current() {
         cuas_run_schema(),
         read_json("schemas/cuas_run.schema.json"),
         "regenerate with: cargo run -q -- schema cuas-run > schemas/cuas_run.schema.json"
+    );
+    assert_eq!(
+        scene_run_schema(),
+        read_json("schemas/scene_run.schema.json"),
+        "regenerate with: cargo run -q -- schema scene-run > schemas/scene_run.schema.json"
     );
     assert_eq!(
         pass_config_schema(),

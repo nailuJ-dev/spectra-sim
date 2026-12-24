@@ -1,3 +1,10 @@
+## 0.8.0 (unreleased)
+
+### Added
+- Time-stepped scenes: a `scene` block moves emitters, receivers and targets along waypoints. `spectra-sim scene` writes the link budget of every emitter to receiver pair (SNR and SINR) and one radar measurement per sensor and target at every step.
+- `run_scene`, `Scene`, the `scene_two_drones` example, `replay` and `sweep` support for `--kind scene`, and `schema scene-run`.
+- Spectra Studio runs scenes and shows each time step.
+
 ## 0.7.0 (unreleased)
 
 ### Fixed
