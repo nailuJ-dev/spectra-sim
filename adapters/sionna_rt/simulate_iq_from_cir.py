@@ -95,9 +95,9 @@ def build_capture(scenario, cir):
     signal_w=float(np.mean(np.abs(y)**2))
     if not signal_w>0: raise SystemExit('channel produced no measurable power in the capture window')
 
-    # White noise kTF over the sampled bandwidth; the AGC levels signal plus noise.
+    # White noise k(T + 290 (F - 1)) over the sampled bandwidth; the AGC levels signal plus noise.
     noise_factor=10**(float(receiver['noise_figure_db'])/10)
-    noise_w=K*float(scenario['environment']['temperature_k'])*fs*noise_factor
+    noise_w=K*(float(scenario['environment']['temperature_k'])+290.0*(noise_factor-1.0))*fs
     target=float(receiver['agc_target_rms'])
     agc=target/math.sqrt(signal_w+noise_w)
     y*=agc

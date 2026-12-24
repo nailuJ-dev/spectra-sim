@@ -76,8 +76,8 @@ class CirToIqTests(unittest.TestCase):
         data = scenario(tone(31250.0))
         receiver = data['receivers'][0]
         fs = receiver['sample_rate_hz']
-        noise_w = (1.380649e-23 * data['environment']['temperature_k'] * fs
-                   * 10 ** (receiver['noise_figure_db'] / 10))
+        receiver_k = 290.0 * (10 ** (receiver['noise_figure_db'] / 10) - 1.0)
+        noise_w = 1.380649e-23 * (data['environment']['temperature_k'] + receiver_k) * fs
         data['emitters'][0]['tx_power_dbm'] = 10 * np.log10(noise_w * 1000) + 3.0 + 60.0
         y = samples(build_capture(data, cir(data, [(1e-3, 0.0, 0.0)])))
         signal = abs(np.mean(y * np.exp(-2j * np.pi * 31250.0 * np.arange(SAMPLES) / fs))) ** 2

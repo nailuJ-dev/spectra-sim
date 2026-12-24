@@ -288,7 +288,7 @@ fn matches_generic_one_way_link_solver() {
         &config.tle.line2,
     )
     .unwrap();
-    let propagator = Sgp4Propagator::from_tle(&tle).unwrap();
+    let propagator = Sgp4Propagator::from_tle_afspc(&tle).unwrap();
     let station = GroundStation::new(
         "st",
         GeodeticPosition {

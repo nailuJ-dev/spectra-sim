@@ -47,7 +47,8 @@ pub fn simulate_isac_with_propagation(
 ) -> Result<IsacMeasurement> {
     config.validate()?;
     propagation.validate()?;
-    let symbol_duration = 1.0 / config.subcarrier_spacing_hz;
+    // 3GPP NR normal cyclic prefix: 14 symbols last 15/14 of their useful time.
+    let symbol_duration = 15.0 / (14.0 * config.subcarrier_spacing_hz);
     let coherent_time = symbol_duration * config.symbols as f64;
     let radar_config = RadarConfig {
         carrier_frequency_hz: config.carrier_frequency_hz,

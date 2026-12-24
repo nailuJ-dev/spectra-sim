@@ -226,7 +226,7 @@ pub fn compute_pass(config: &PassConfig, eop: &EopTable) -> Result<PassResult> {
         step_s: config.step_s,
         carrier_frequency_hz: config.carrier_frequency_hz,
     };
-    propagate_pass(&request, &Sgp4Propagator::from_tle(&tle)?, eop)
+    propagate_pass(&request, &Sgp4Propagator::from_tle_afspc(&tle)?, eop)
 }
 
 /// Like [`compute_pass`], from an already parsed OMM (`config.omm` only records
@@ -244,7 +244,7 @@ pub fn compute_pass_from_omm(
         step_s: config.step_s,
         carrier_frequency_hz: config.carrier_frequency_hz,
     };
-    propagate_pass(&request, &Sgp4Propagator::from_omm(omm)?, eop)
+    propagate_pass(&request, &Sgp4Propagator::from_omm_afspc(omm)?, eop)
 }
 
 fn propagate_pass(

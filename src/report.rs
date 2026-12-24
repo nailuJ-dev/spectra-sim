@@ -147,7 +147,7 @@ pub fn scenario_validity_ledger(scenario: &Scenario) -> ValidityLedger {
             ModelMaturity::ValidatedWithWarnings,
             Some(ValidityIssue::warning(
                 "radar",
-                "RCS is constant per target: no Swerling fluctuation and no aspect dependence",
+                "Mean RCS is constant per target with no aspect dependence; only the C-UAS sensor frame applies Swerling I fluctuation",
             )),
         );
         catalog.model(

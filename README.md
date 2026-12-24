@@ -70,7 +70,7 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | `receiver_impairments` | SIGINT | validated with warnings | behavioural CFO, phase noise, IQ imbalance, AGC, ADC; not calibrated against hardware |
 | antenna patterns | all jobs | isotropic: validated reference; Gaussian, elliptical, tabulated: validated with warnings | analytic main-lobe approximations / user-supplied tables |
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
-| `rcs_constant` | C-UAS | validated with warnings | no Swerling fluctuation, no aspect dependence |
+| `rcs_constant` | C-UAS | validated with warnings | Swerling I in the sensor frame only, no aspect dependence |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
 

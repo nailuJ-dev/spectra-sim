@@ -8,10 +8,10 @@ The Rician and two-ray modes are useful for fast statistical coverage, training 
 
 ## Noise and receiver chain
 
-Thermal noise has the one-sided power spectral density `k T F` (Boltzmann's constant, absolute temperature, linear noise factor). Two bandwidths matter:
+Thermal noise has the one-sided power spectral density `N0 = k (T + 290 (F - 1))` (Boltzmann's constant, antenna noise temperature `T`, linear noise factor `F` defined at the IEEE reference of 290 K). It equals `k T F` when `T` is 290 K. Two bandwidths matter:
 
-- the occupied bandwidth `B = min(emitter bandwidth, sample rate)`. The exported `thermal_noise_dbm = 10 log10(1000 k T B) + NF` and `snr_db = received_power_dbm - thermal_noise_dbm` are referred to it;
-- the sampled bandwidth `fs`. Complex I/Q samples carry white noise of power `k T F fs`, so the ratio of signal power to total noise power in the samples is `snr_db - 10 log10(fs / B)`.
+- the occupied bandwidth `B = min(emitter bandwidth, sample rate)`. The exported `thermal_noise_dbm = 10 log10(1000 N0 B)` and `snr_db = received_power_dbm - thermal_noise_dbm` are referred to it;
+- the sampled bandwidth `fs`. Complex I/Q samples carry white noise of power `N0 fs`, so the ratio of signal power to total noise power in the samples is `snr_db - 10 log10(fs / B)`.
 
 The signal power is the average over the capture window, including the off time of a pulse train.
 
@@ -34,6 +34,10 @@ Limits: planar, homogeneous, isotropic layers and a single plane wave.
 
 `fresnel_coefficients` uses the same complex wavenumbers, so a single interface agrees with the stack.
 
+## Orbit propagation
+
+Pass prediction and the native orbit backend run SGP4 with WGS-72 constants, the convention TLE and OMM mean elements are fitted with. `from_tle` and `from_omm` keep the WGS-84 mode of the underlying library.
+
 ## Doppler
 
 One-way RF links use relative radial velocity divided by wavelength. Monostatic radar uses the round-trip factor of two.
@@ -44,12 +48,14 @@ The monostatic radar power estimate follows the classical radar range equation w
 
 Range resolution is approximated by `c/(2B)`. Radial-velocity resolution uses wavelength and coherent processing time. ULA angular resolution is an aperture approximation and should not be interpreted as a calibrated estimator covariance.
 
+The C-UAS sensor frame simulates one dwell of that solution. The radar cross-section follows Swerling I (exponential around the target mean), ideal coherent integration multiplies the SNR by the time-bandwidth product `B T`, and range, radial velocity and angle receive Gaussian errors of standard deviation `resolution / sqrt(2 SNR)` (angles further divided by a monopulse slope of 1.6), held at one cell or less below 0 dB. `snr_db` stays referred to the bandwidth before integration. No detection threshold is applied. `radar_truth.json` remains noise-free, and `rf_burstiness` and `angular_rate_dps` are scenario inputs rather than measurements.
+
 ## Micro-Doppler
 
-For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.
+For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. `doppler_spread_hz` is the one-sided maximum tip Doppler shift, so blade returns occupy plus or minus that value around the body line. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.
 
 ## 5G / OFDM ISAC
 
-The ISAC layer derives sensing observables from carrier frequency, occupied bandwidth, subcarrier spacing, coherent OFDM symbol count and array aperture. The Rust implementation is intentionally waveform-level analytical physics, not a complete 3GPP RAN simulator.
+The ISAC layer derives sensing observables from carrier frequency, occupied bandwidth, subcarrier spacing, coherent OFDM symbol count and array aperture. The coherent time assumes the NR normal cyclic prefix, `15 symbols / (14 subcarrier spacing)`. The Rust implementation is intentionally waveform-level analytical physics, not a complete 3GPP RAN simulator.
 
 5G-LENA can be used to provide realistic NR configuration and network dynamics, while Sionna RT can provide site-specific radio propagation. Neither is required by the core.

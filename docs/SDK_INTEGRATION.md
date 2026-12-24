@@ -24,7 +24,7 @@ Use `artifacts/sigint/iq_capture.json` as the raw I/Q capture. It contains exact
 cargo run --release -- cuas examples/scenarios/cuas_drone_isac.json --out artifacts/cuas
 ```
 
-`cuas_scenario.json` contains a recorded reference measurement, candidate kinematics, optional cooperative identity and expected class label.
+`cuas_scenario.json` contains a simulated sensor measurement (with fluctuation and estimation errors, see `PHYSICS.md`), candidate kinematics derived from that measurement, optional cooperative identity and expected class label.
 
 ## C-UAS recorded ISAC
 
