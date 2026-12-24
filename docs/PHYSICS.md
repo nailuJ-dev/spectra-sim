@@ -74,6 +74,10 @@ The `micro-doppler` time signal is separate from this. It adds to a body of magn
 
 A scene radar with a `detection` block applies cell-averaging CFAR to each dwell: the cell under test is `|sqrt(S) + n|^2` with unit complex Gaussian noise `n` and `S` the integrated SNR of the dwell, compared with `alpha` times the mean of `N` exponential noise cells, `alpha = N (Pfa^(-1/N) - 1)`. Averaged over the Swerling I fluctuation, `Pd = (1 + alpha/(N (1 + S_mean)))^-N`. No clutter and no straddling loss.
 
+## Spectrograms
+
+`PSD[k] = |X[k]|^2 / (fs sum w^2)` for a periodic Hann window, in dB relative to full scale squared per hertz; noise bandwidth `1.5 fs / N`. Reassignment (Auger and Flandrin, 1995): with `X_th` and `X_dh` the transforms with the window times time and with its derivative, a value moves to time `t + Re(X_th / X_h)` and angular frequency `w - Im(X_dh / X_h)`.
+
 ## OFDM modulation and bit error rate
 
 `x(t) = N^-1/2 sum_k a_k exp(j 2 pi f_k (t - T_cp))` over one symbol of duration `T_cp + 1/df`, with `f_k = (k - floor(N/2)) df` and unit mean power symbols `a_k`. For Gray square M-QAM in white noise each axis is an independent PAM signal of `sqrt(M)` levels with noise variance `N0/2`; the bit error rate is the sum, over sent and decided levels, of the probability of the decision region times the number of differing bits. `Eb` excludes the cyclic prefix energy. `Q` uses a fit with fractional error below 1.2e-7.

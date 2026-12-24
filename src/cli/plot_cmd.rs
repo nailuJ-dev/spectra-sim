@@ -3,7 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use spectra_sim::viz::{check_rates, constellation_svg, spectrogram_svg, spectrum_svg};
+use spectra_sim::viz::{
+    check_rates, constellation_svg, reassigned_spectrogram_svg, spectrogram_svg, spectrum_svg,
+};
 use spectra_sim::{IqCaptureOut, Result, SimError};
 
 use super::io::{ensure_dir, io_with_path, read_json};
@@ -11,9 +13,10 @@ use super::io::{ensure_dir, io_with_path, read_json};
 /// Most points drawn in the constellation plot.
 const MAX_CONSTELLATION_POINTS: usize = 2000;
 /// Most cells drawn in the spectrogram.
-const MAX_SPECTROGRAM_CELLS: usize = 4096;
+const MAX_SPECTROGRAM_CELLS: usize = 65_536;
 
-/// Writes `constellation.svg`, `spectrum.svg` and `spectrogram.svg` into `out`.
+/// Writes `constellation.svg`, `spectrum.svg`, `spectrogram.svg` and
+/// `reassigned_spectrogram.svg` into `out`.
 /// All plots are rendered before anything is written, so an invalid `--fft`
 /// leaves the output directory untouched.
 pub fn run(capture_path: &Path, out: &Path, fft: usize) -> Result<()> {
@@ -33,7 +36,11 @@ pub fn run(capture_path: &Path, out: &Path, fft: usize) -> Result<()> {
         ("spectrum.svg", spectrum_svg(&capture, fft)?),
         (
             "spectrogram.svg",
-            spectrogram_svg(&capture, fft, (fft / 2).max(1), MAX_SPECTROGRAM_CELLS)?,
+            spectrogram_svg(&capture, fft, (fft / 8).max(1), MAX_SPECTROGRAM_CELLS)?,
+        ),
+        (
+            "reassigned_spectrogram.svg",
+            reassigned_spectrogram_svg(&capture, fft, (fft / 8).max(1), MAX_SPECTROGRAM_CELLS)?,
         ),
     ];
     ensure_dir(out)?;

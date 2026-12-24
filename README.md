@@ -152,6 +152,10 @@ spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json,
 * `truth.json` gives the body Doppler, the largest blade or wing tip shift and the flash or wing beat rate. A configuration that would alias is rejected.
 * Not modelled: blade shape and pitch, hub and arm echoes, occlusion, multipath. No classifier is included.
 
+### Spectrograms
+
+`plot` and Spectra Studio draw a calibrated spectrogram (Hann window, power spectral density in dBFS/Hz, frequency offset from the carrier, window-centre times, peaks kept when cells are merged) and a reassigned spectrogram, which locates isolated tones, pulse edges and chirps more sharply than the window resolution. The window still limits how close two components can be and be told apart.
+
 ### Terrain and sensing targets in scenarios
 
 `spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.
