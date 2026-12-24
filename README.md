@@ -138,6 +138,20 @@ spectra-sim coverage coverage.json --out out/coverage
 * Outputs: `coverage.csv`, `coverage.kml` (power from -120 to -50 dBm), and `received_power_dbm.tif`, `snr_db.tif`, `sinr_db.tif` (32-bit float GeoTIFF, transverse Mercator on WGS 84 centred on the scenario origin, no value = NaN).
 * Random propagation (`rician`) is rejected. The grid is limited to 200,000 points times emitters.
 
+### Micro-Doppler signals
+
+`micro-doppler` simulates the slow-time radar echo of a rotor drone or a flapping bird over one dwell.
+
+```bash
+spectra-sim examples show micro_doppler_quadcopter > drone.json
+spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json, spectrogram.svg
+```
+
+* The target is a body of magnitude 1, plus rotor blades (thin rods) or two wings (five scatterers each, rough surface). `part_to_body_db` sets their relative level: it is an input, not a predicted radar cross section.
+* Geometry: `elevation_deg`, `azimuth_deg` (bird only) and `radial_velocity_mps` (positive when receding). Noise: `snr_db`, body over noise per sample.
+* `truth.json` gives the body Doppler, the largest blade or wing tip shift and the flash or wing beat rate. A configuration that would alias is rejected.
+* Not modelled: blade shape and pitch, hub and arm echoes, occlusion, multipath. No classifier is included.
+
 ### Terrain and sensing targets in scenarios
 
 `spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.

@@ -37,6 +37,14 @@ pub const EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../examples/scenarios/cuas_uav_urban.json"),
     ),
     (
+        "micro_doppler_bird",
+        include_str!("../../examples/micro_doppler/micro_doppler_bird.json"),
+    ),
+    (
+        "micro_doppler_quadcopter",
+        include_str!("../../examples/micro_doppler/micro_doppler_quadcopter.json"),
+    ),
+    (
         "randomization",
         include_str!("../../examples/scenarios/randomization.json"),
     ),
@@ -99,12 +107,16 @@ mod tests {
 
     #[test]
     fn embedded_examples_all_validate() {
-        assert_eq!(EMBEDDED.len(), 13);
+        assert_eq!(EMBEDDED.len(), 15);
         for (name, contents) in EMBEDDED {
             if *name == "randomization" {
                 let parsed: std::result::Result<DomainRandomization, _> =
                     serde_json::from_str(contents);
                 assert!(parsed.is_ok(), "{name}: {:?}", parsed.err());
+            } else if name.starts_with("micro_doppler") {
+                let parsed: spectra_sim::MicroDopplerConfig = serde_json::from_str(contents)
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                assert!(parsed.validate().is_ok(), "{name} failed validation");
             } else {
                 let scenario: Scenario = serde_json::from_str(contents)
                     .unwrap_or_else(|error| panic!("{name}: {error}"));
@@ -115,9 +127,12 @@ mod tests {
 
     #[test]
     fn every_example_file_is_embedded() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/scenarios");
-        let mut on_disk: Vec<String> = std::fs::read_dir(&dir)
-            .unwrap_or_else(|error| panic!("{}: {error}", dir.display()))
+        let mut on_disk: Vec<String> = ["examples/scenarios", "examples/micro_doppler"]
+            .iter()
+            .flat_map(|name| {
+                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
+                std::fs::read_dir(&dir).unwrap_or_else(|error| panic!("{}: {error}", dir.display()))
+            })
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
             .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("json"))
             .filter_map(|path| {

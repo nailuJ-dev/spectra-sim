@@ -16,6 +16,7 @@ pub mod itm;
 pub mod layers;
 pub mod materials;
 pub mod math;
+pub mod micro_doppler;
 pub mod ofdm;
 pub mod physics;
 pub mod provenance;
@@ -52,6 +53,7 @@ pub use materials::{
     VACUUM_PERMEABILITY_H_PER_M, VACUUM_PERMITTIVITY_F_PER_M,
 };
 pub use math::*;
+pub use micro_doppler::*;
 pub use ofdm::*;
 pub use physics::*;
 pub use radar::*;

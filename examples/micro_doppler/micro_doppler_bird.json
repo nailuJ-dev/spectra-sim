@@ -1,0 +1,17 @@
+{
+  "carrier_frequency_hz": 10000000000.0,
+  "sample_rate_hz": 4000.0,
+  "samples": 4000,
+  "elevation_deg": 15.0,
+  "azimuth_deg": 90.0,
+  "radial_velocity_mps": -8.0,
+  "motion": {
+    "kind": "bird",
+    "wing_length_m": 0.3,
+    "flap_hz": 5.0,
+    "flap_amplitude_deg": 40.0
+  },
+  "part_to_body_db": -10.0,
+  "snr_db": 20.0,
+  "seed": 1
+}
