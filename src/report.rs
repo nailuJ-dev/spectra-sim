@@ -288,7 +288,8 @@ impl Catalog {
             ),
             PropagationModel::Buildings { .. } => self.model(
                 "buildings",
-                "ITU-R P.526 Bullington roof diffraction and single wall reflections (P.2040)",
+                "ITU-R P.526 Bullington diffraction over roofs and terrain, single wall \
+                 reflections (P.2040)",
                 ModelMaturity::ValidatedWithWarnings,
                 Some(ValidityIssue::warning(
                     "propagation",

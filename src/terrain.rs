@@ -2,11 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::buildings::{building_excess_loss_db, material_range_issues};
+use crate::buildings::{building_excess_loss_db, inside_building, material_range_issues, Ground};
 use crate::validity::ValidityIssue;
 use crate::{
-    enu_to_geo, itm_point_to_point, ItmLink, ItmPolarization, ItmPrediction, ItmStatistics,
-    Polarization, PropagationModel, Result, Scenario, SimError, TerrainProfile, Vec3,
+    enu_to_geo, itm_point_to_point, Building, ItmLink, ItmPolarization, ItmPrediction,
+    ItmStatistics, Polarization, PropagationModel, Result, Scenario, SimError, TerrainProfile,
+    Vec3,
 };
 
 /// Largest accepted grid, 2000 by 2000 posts.
@@ -65,7 +66,7 @@ impl TerrainGrid {
         self.interpolate(east_m, north_m)
     }
 
-    fn interpolate(&self, east_m: f64, north_m: f64) -> Result<f64> {
+    pub(crate) fn interpolate(&self, east_m: f64, north_m: f64) -> Result<f64> {
         let x = (east_m - self.west_m) / self.spacing_m;
         let y = (north_m - self.south_m) / self.spacing_m;
         let inside = |v: f64, posts: usize| (0.0..=(posts - 1) as f64).contains(&v);
@@ -88,6 +89,16 @@ impl TerrainGrid {
         self.validate()?;
         from_enu_m.validate()?;
         to_enu_m.validate()?;
+        self.profile_of_checked(from_enu_m, to_enu_m)
+    }
+
+    /// [`TerrainGrid::profile`] for a grid and ends already validated, without
+    /// going through every post again on each link.
+    pub(crate) fn profile_of_checked(
+        &self,
+        from_enu_m: Vec3,
+        to_enu_m: Vec3,
+    ) -> Result<TerrainProfile> {
         let (east, north) = (to_enu_m.x - from_enu_m.x, to_enu_m.y - from_enu_m.y);
         let distance = east.hypot(north);
         if distance <= 0.0 {
@@ -164,6 +175,42 @@ impl Scenario {
         itm_point_to_point(&profile, &link, &statistics).map(Some)
     }
 
+    /// The buildings with `height_m` turned into roof altitudes: the mean
+    /// ground altitude below the footprint corners plus the height.
+    pub(crate) fn buildings_on(&self, terrain: &TerrainGrid) -> Result<Vec<Building>> {
+        self.buildings
+            .iter()
+            .map(|building| {
+                let mut lifted = building.clone();
+                let mut ground_m = 0.0;
+                for &[east, north] in &building.footprint_enu_m {
+                    ground_m += terrain.interpolate(east, north)?;
+                }
+                lifted.height_m += ground_m / building.footprint_enu_m.len() as f64;
+                Ok(lifted)
+            })
+            .collect()
+    }
+
+    /// `position` with `z` replaced by its altitude.
+    fn with_altitude(&self, position: Vec3) -> Result<Vec3> {
+        Ok(Vec3 {
+            z: enu_to_geo(&self.origin, position)?.altitude_m,
+            ..position
+        })
+    }
+
+    /// Whether a position is below the roof of the building it stands in, for
+    /// `buildings` as returned by [`Scenario::buildings_on`] or, without
+    /// terrain, as written in the scenario.
+    pub(crate) fn indoors(&self, buildings: &[Building], position: Vec3) -> Result<bool> {
+        let position = match self.terrain {
+            Some(_) => self.with_altitude(position)?,
+            None => position,
+        };
+        Ok(inside_building(buildings, position))
+    }
+
     /// Propagation model to apply to one link. The `itm` model becomes the
     /// loss it predicts, relative to free space, over the terrain of this link;
     /// the other models are returned unchanged.
@@ -184,16 +231,27 @@ impl Scenario {
                 ItmPolarization::Vertical => Polarization::Te,
                 ItmPolarization::Horizontal => Polarization::Tm,
             };
-            return Ok(PropagationModel::FixedExcess {
-                excess_loss_db: building_excess_loss_db(
-                    &self.buildings,
-                    from_enu_m,
-                    to_enu_m,
+            let loss = |buildings: &[Building], ground: Option<&Ground>, from, to| {
+                building_excess_loss_db(
+                    buildings,
+                    ground,
+                    from,
+                    to,
                     frequency_hz,
                     polarization,
                     reflections,
+                )
+            };
+            let excess_loss_db = match &self.terrain {
+                Some(terrain) => loss(
+                    &self.buildings_on(terrain)?,
+                    Some(&Ground(terrain)),
+                    self.with_altitude(from_enu_m)?,
+                    self.with_altitude(to_enu_m)?,
                 )?,
-            });
+                None => loss(&self.buildings, None, from_enu_m, to_enu_m)?,
+            };
+            return Ok(PropagationModel::FixedExcess { excess_loss_db });
         }
         Ok(match self.itm_link(from_enu_m, to_enu_m, frequency_hz)? {
             Some(prediction) => PropagationModel::FixedExcess {

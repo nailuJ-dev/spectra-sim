@@ -38,24 +38,6 @@ const StudioMap = (() => {
   const line = (coordinates, color) =>
     ({ type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates } });
 
-  // Buildings of a user GeoJSON file, with a height in metres taken from
-  // `height`, else `building:levels` x 3 m, else 6 m.
-  function parseBuildings(text) {
-    const data = JSON.parse(text);
-    const features = (data.type === "FeatureCollection" ? data.features : [data])
-      .filter((f) => ["Polygon", "MultiPolygon"].includes(f.geometry?.type))
-      .map((f) => ({
-        type: "Feature",
-        geometry: f.geometry,
-        properties: {
-          height: parseFloat(f.properties?.height) ||
-                  parseFloat(f.properties?.["building:levels"]) * 3 || 6,
-        },
-      }));
-    if (!features.length) throw new Error("no polygon found in the GeoJSON file");
-    return { type: "FeatureCollection", features };
-  }
-
   // `events` receives onSelect(key) and onMove(key, east, north).
   function create(container, events) {
     maplibregl.setWorkerUrl("maplibre-gl-csp-worker.js");
@@ -65,7 +47,6 @@ const StudioMap = (() => {
     let is3d = false;
     let markers = [];
     let scene = { origin: null, objects: [] };
-    let buildings = EMPTY;
     let coverage = null;
 
     const blankStyle = () => ({
@@ -106,14 +87,6 @@ const StudioMap = (() => {
     // the 3D view every height as a volume of the cells above a threshold.
     function addCoverageLayers() {
       const labels = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-      if (!map.getSource("scenario-buildings")) {
-        map.addSource("scenario-buildings", { type: "geojson", data: EMPTY });
-        map.addLayer({
-          id: "scenario-buildings", source: "scenario-buildings", type: "fill-extrusion",
-          paint: { "fill-extrusion-color": "#5f5348", "fill-extrusion-opacity": 0.9,
-                   "fill-extrusion-height": ["get", "height"] },
-        });
-      }
       if (!map.getSource("coverage-volume")) {
         map.addSource("coverage-volume", { type: "geojson", data: EMPTY });
         map.addLayer({
@@ -173,12 +146,6 @@ const StudioMap = (() => {
     function drawCoverage() {
       if (!ready || !scene.origin) return;
       const data = coverage;
-      map.getSource("scenario-buildings").setData({ type: "FeatureCollection",
-        features: (data?.buildings ?? []).map((b) => {
-          const ring = b.footprint_enu_m.map((p) => toLonLat(p[0], p[1], scene.origin));
-          return { type: "Feature", properties: { height: is3d ? b.height_m : 0 },
-                   geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] } };
-        }) });
       map.getSource("coverage-volume").setData(data && is3d ? volume(data) : EMPTY);
       if (map.getLayer("coverage")) map.removeLayer("coverage");
       if (map.getSource("coverage")) map.removeSource("coverage");
@@ -194,7 +161,7 @@ const StudioMap = (() => {
     }
 
     function addLayers() {
-      for (const id of ["grid", "velocity", "user-buildings"]) {
+      for (const id of ["grid", "velocity", "scenario-buildings"]) {
         if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
       }
       const lineLayer = (id, width) => map.getLayer(id) || map.addLayer({
@@ -202,9 +169,9 @@ const StudioMap = (() => {
         paint: { "line-color": ["get", "color"], "line-width": width },
       });
       lineLayer("grid", 1);
-      map.getLayer("user-buildings") || map.addLayer({
-        id: "user-buildings", source: "user-buildings", type: "fill-extrusion",
-        paint: { "fill-extrusion-color": "#8d7b68", "fill-extrusion-opacity": 0.85,
+      map.getLayer("scenario-buildings") || map.addLayer({
+        id: "scenario-buildings", source: "scenario-buildings", type: "fill-extrusion",
+        paint: { "fill-extrusion-color": "#5f5348", "fill-extrusion-opacity": 0.9,
                  "fill-extrusion-height": ["get", "height"] },
       });
       addCoverageLayers();
@@ -219,11 +186,19 @@ const StudioMap = (() => {
       drawCoverage();
     }
 
+    function buildings() {
+      return { type: "FeatureCollection", features: (scene.buildings ?? []).map((b) => {
+        const ring = b.footprint_enu_m.map((p) => toLonLat(p[0], p[1], scene.origin));
+        return { type: "Feature", properties: { height: b.height_m },
+                 geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] } };
+      }) };
+    }
+
     function refresh() {
       if (!ready || !scene.origin) return;
       map.getSource("grid").setData(grid());
       map.getSource("velocity").setData(velocities());
-      map.getSource("user-buildings").setData(buildings);
+      map.getSource("scenario-buildings").setData(buildings());
     }
 
     function applyDimension() {
@@ -233,8 +208,8 @@ const StudioMap = (() => {
       if (map.getLayer("building-3d")) {
         map.setLayoutProperty("building-3d", "visibility", is3d ? "visible" : "none");
       }
-      if (map.getLayer("user-buildings")) {
-        map.setPaintProperty("user-buildings", "fill-extrusion-height",
+      if (map.getLayer("scenario-buildings")) {
+        map.setPaintProperty("scenario-buildings", "fill-extrusion-height",
                              is3d ? ["get", "height"] : 0);
       }
     }
@@ -325,10 +300,6 @@ const StudioMap = (() => {
         drawCoverage();
         fit();
       },
-      setBuildings(collection) {
-        buildings = collection ?? EMPTY;
-        refresh();
-      },
       // `refit` also brings the whole grid into view.
       setCoverage(data, refit) {
         coverage = data;
@@ -340,5 +311,5 @@ const StudioMap = (() => {
     };
   }
 
-  return { create, parseBuildings, toLonLat, toLocal };
+  return { create, toLonLat, toLocal };
 })();

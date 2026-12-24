@@ -10,6 +10,9 @@
 - SigMF export now fills `annotations`: emitter label, sample range and frequency edges, one box per pulse for pulse trains.
 - `micro-doppler` command and `simulate_micro_doppler`: slow-time echo of a rotor drone or a flapping bird, with spectrogram and truth; `micro_doppler_quadcopter` and `micro_doppler_bird` examples.
 - Detection: `radar.detection` in scenes adds a cell-averaging CFAR decision and the exact Swerling I probability to every dwell; `ca_cfar` for power profiles. `scene_two_drones` uses it.
+- Spectrograms are calibrated (dBFS/Hz, offset axis, window-centre times, whole frames, peak-preserving merge) and much finer; a reassigned spectrogram is added to `plot` and Spectra Studio. New `viz::spectrogram` and `viz::reassigned_spectrogram` give the numbers.
+- Coverage: reception coverage of a fixed receiver (`emitter_id`), several heights (`upper_heights_m`), and display on the Spectra Studio map in 2D and as a 3D volume; `coverage_reception` example.
+- The `buildings` propagation model now uses the terrain grid: ground and roofs diffract together. `import-buildings` (GeoJSON) and `import-terrain` (ESRI ASCII grid) add real obstacles; Spectra Studio adds a loaded GeoJSON file to the scenario, and the map legend says which obstacles are counted. `coverage_terrain` example.
 - `import-tracks` command and `import_tracks`: recorded ADS-B or Remote ID positions (CSV) become targets of a scene, with their cooperative identity.
 - Coverage maps: a `coverage` block and the `coverage` command give the best server, received power, SNR and SINR on a grid, as CSV, KML and WGS 84 GeoTIFF files. `coverage_urban` example; Spectra Studio shows the map.
 
