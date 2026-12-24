@@ -132,11 +132,14 @@ spectra-sim examples show coverage_urban > coverage.json
 spectra-sim coverage coverage.json --out out/coverage
 ```
 
-* `receiver_id` names the receiver whose antenna, noise figure and sample rate are used at every point; `west_m`, `south_m`, `spacing_m`, `columns` and `rows` set the grid; `height_m` is the antenna height above the terrain grid, or above `z = 0` without one.
-* Each point holds the best server by received power, with its power (dBm), SNR and SINR (dB). A point equals the single link budget at that position.
+* Emission coverage: a copy of `receiver_id` (antenna, noise figure, sample rate) is moved over the grid and each point holds the best server.
+* Reception coverage: set `emitter_id`; `receiver_id` stays where it is and that emitter is moved over the grid (`coverage_reception` example).
+* `west_m`, `south_m`, `spacing_m`, `columns` and `rows` set the grid; `height_m` is the antenna height above the terrain grid, or above `z = 0` without one. `upper_heights_m` adds higher layers for a volume.
+* Spectra Studio draws the coverage on the map: a flat layer for the chosen height in the plan view, and in the 3D view the volume of the cells at or above a threshold, with the scenario buildings.
+* Each point holds a power (dBm), SNR and SINR (dB). A point equals the single link budget at that position.
 * Points within 1 m of an emitter, or inside a building, have no value.
-* Outputs: `coverage.csv`, `coverage.kml` (power from -120 to -50 dBm), and `received_power_dbm.tif`, `snr_db.tif`, `sinr_db.tif` (32-bit float GeoTIFF, transverse Mercator on WGS 84 centred on the scenario origin, no value = NaN).
-* Random propagation (`rician`) is rejected. The grid is limited to 200,000 points times emitters.
+* Outputs: `coverage.csv`, `coverage.kml` (power from -120 to -50 dBm, one folder per height), and `received_power_dbm.tif`, `snr_db.tif`, `sinr_db.tif` (with a `_<height>m` suffix when there are several heights) (32-bit float GeoTIFF, transverse Mercator on WGS 84 centred on the scenario origin, no value = NaN).
+* Random propagation (`rician`) is rejected. The grid is limited to 200,000 points times heights times emitters.
 
 ### Micro-Doppler signals
 
@@ -151,6 +154,10 @@ spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json,
 * Geometry: `elevation_deg`, `azimuth_deg` (bird only) and `radial_velocity_mps` (positive when receding). Noise: `snr_db`, body over noise per sample.
 * `truth.json` gives the body Doppler, the largest blade or wing tip shift and the flash or wing beat rate. A configuration that would alias is rejected.
 * Not modelled: blade shape and pitch, hub and arm echoes, occlusion, multipath. No classifier is included.
+
+### Spectrograms
+
+`plot` and Spectra Studio draw a calibrated spectrogram (Hann window, power spectral density in dBFS/Hz, frequency offset from the carrier, window-centre times, peaks kept when cells are merged) and a reassigned spectrogram, which locates isolated tones, pulse edges and chirps more sharply than the window resolution. The window still limits how close two components can be and be told apart.
 
 ### Terrain and sensing targets in scenarios
 

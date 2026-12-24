@@ -27,16 +27,22 @@ pub fn run(scenario_path: &Path, out: &Path) -> Result<()> {
         coverage_kml(&scenario.origin, spec, &map)?.as_bytes(),
     )?;
     type Value = fn(&CoveragePoint) -> f64;
-    let layers: [(&str, Value); 3] = [
-        ("received_power_dbm.tif", |p| p.received_power_dbm),
-        ("snr_db.tif", |p| p.snr_db),
-        ("sinr_db.tif", |p| p.sinr_db),
+    let quantities: [(&str, Value); 3] = [
+        ("received_power_dbm", |p| p.received_power_dbm),
+        ("snr_db", |p| p.snr_db),
+        ("sinr_db", |p| p.sinr_db),
     ];
-    for (name, value) in layers {
-        write(
-            name,
-            &coverage_geotiff(&scenario.origin, spec, &map, value)?,
-        )?;
+    // One set of rasters per height; a single height keeps the plain names.
+    for (index, height_m) in map.heights_m.iter().enumerate() {
+        for (quantity, value) in quantities {
+            let name = if map.heights_m.len() == 1 {
+                format!("{quantity}.tif")
+            } else {
+                format!("{quantity}_{height_m}m.tif")
+            };
+            let tiff = coverage_geotiff(&scenario.origin, spec, &map, index, value)?;
+            write(&name, &tiff)?;
+        }
     }
     write_validity_report(out, &scenario)
 }

@@ -120,6 +120,7 @@ function writeJson() {
 
 function load(text) {
   scenario = JSON.parse(text);
+  clearCoverage();
   selected = null;
   playback = null;
   writeJson();
@@ -161,7 +162,7 @@ const properties = (title, object) => [
   table(["Quantity", "Value"], Object.entries(object)),
 ];
 
-function showResults(result) {
+function showResults(result, used) {
   const out = $("results");
   out.replaceChildren();
   if (result.sigint) {
@@ -188,32 +189,94 @@ function showResults(result) {
     }
   }
   if (result.scene) showScene(out, result.scene);
-  if (result.coverage) showCoverage(out, result.coverage);
+  if (result.coverage) showCoverage(out, result.coverage, used);
 }
 
-// One square per grid point, from blue (weakest of the map) to red (strongest).
-function showCoverage(out, map) {
-  const canvas = element("canvas", undefined, "plot");
-  canvas.width = map.columns;
-  canvas.height = map.rows;
-  canvas.style.width = "100%";
-  canvas.style.imageRendering = "pixelated";
-  canvas.setAttribute("aria-label", "Received power of the best server, north up");
-  const context = canvas.getContext("2d");
+const COVERAGE_QUANTITIES = [
+  ["received_power_dbm", "Received power (dBm)"],
+  ["snr_db", "SNR (dB)"],
+  ["sinr_db", "SINR (dB)"],
+];
+
+// Blue (weakest of the map) through green to red (strongest).
+function rampColor(t) {
   const channel = (v) => Math.round(255 * Math.min(1, Math.max(0, v)));
-  const values = map.points.filter(Boolean).map((p) => p.received_power_dbm);
-  const low = values.reduce((a, b) => Math.min(a, b), Infinity);
-  const high = values.reduce((a, b) => Math.max(a, b), -Infinity);
-  map.points.forEach((point, index) => {
-    if (!point) return;
-    const t = (point.received_power_dbm - low) / Math.max(high - low, 1e-9);
-    context.fillStyle =
-      `rgb(${channel(2 * t - 1)}, ${channel(1 - Math.abs(2 * t - 1))}, ${channel(1 - 2 * t)})`;
-    context.fillRect(index % map.columns,
-      map.rows - 1 - Math.floor(index / map.columns), 1, 1);
-  });
-  out.append(element("h2", "Coverage (north up)"), canvas,
-    element("p", `Received power of the best server: blue ${format(low)} dBm, red ${format(high)} dBm. White points have no value (indoors or at an emitter).`));
+  return `rgb(${channel(2 * t - 1)}, ${channel(1 - Math.abs(2 * t - 1))}, ${channel(1 - 2 * t)})`;
+}
+
+function clearCoverage() {
+  $("legend").hidden = true;
+  map?.setCoverage(null);
+}
+
+// The coverage is drawn on the map; the panel holds its settings.
+function showCoverage(out, result, used) {
+  const spec = used.coverage;
+  const size = result.columns * result.rows;
+  const field = (text, control) => {
+    const label = element("label", text);
+    label.append(control);
+    return label;
+  };
+  const select = (options) => {
+    const node = element("select");
+    for (const [value, text] of options) {
+      const option = element("option", text);
+      option.value = value;
+      node.append(option);
+    }
+    return node;
+  };
+  const quantity = select(COVERAGE_QUANTITIES);
+  const level = select(result.heights_m.map((h, i) => [i, `${format(h)} m above ground`]));
+  const threshold = element("input");
+  threshold.type = "range";
+  const shown = element("span");
+  const note = element("p", "Choose the 3D view to see the volume of the cells at or above the threshold.");
+
+  let first = true;
+  const update = (event) => {
+    const values = result.heights_m.map((_, l) =>
+      result.points.slice(l * size, (l + 1) * size).map((p) => (p ? p[quantity.value] : null)));
+    const all = values.flat().filter((v) => v !== null);
+    const low = all.reduce((a, b) => Math.min(a, b), Infinity);
+    const high = all.reduce((a, b) => Math.max(a, b), -Infinity);
+    if (!event || event.target === quantity) {
+      threshold.min = Math.floor(low);
+      threshold.max = Math.ceil(high);
+      // Start with the strongest third visible.
+      threshold.value = Math.round([...all].sort((a, b) => a - b)[Math.floor(all.length * 0.67)] ?? low);
+    }
+    const title = COVERAGE_QUANTITIES.find(([key]) => key === quantity.value)[1];
+    shown.textContent = `3D volume: ${threshold.value} and above`;
+    const bar = element("span", undefined, "ramp");
+    $("legend").replaceChildren(
+      element("strong", spec.emitter_id
+        ? `Reception of ${spec.receiver_id}` : "Emission coverage"),
+      element("span", `${title}, ${format(result.heights_m[Number(level.value)])} m`),
+      bar, element("span", `${format(Math.round(low))} to ${format(Math.round(high))}`));
+    $("legend").hidden = false;
+    map?.setCoverage({
+      grid: { west: spec.west_m, south: spec.south_m, spacing: spec.spacing_m,
+              columns: result.columns, rows: result.rows },
+      heights: result.heights_m,
+      values,
+      layer: Number(level.value),
+      threshold: Number(threshold.value),
+      color: (v) => rampColor((v - low) / Math.max(high - low, 1e-9)),
+      buildings: used.buildings,
+    }, first);
+    first = false;
+  };
+  for (const control of [quantity, level]) control.addEventListener("change", update);
+  threshold.addEventListener("change", update);
+  out.append(element("h2", "Coverage on the map"),
+    element("p", spec.emitter_id
+      ? `Each cell: power received by ${spec.receiver_id} from ${spec.emitter_id} placed there.`
+      : "Each cell: the best server received there."),
+    field("Quantity", quantity), field("Height", level), field("", threshold), shown, note,
+    element("p", "Cells without a value are indoors or at the other end of the link."));
+  update();
 }
 
 function showScene(out, scene) {
@@ -294,12 +357,14 @@ async function run() {
   $("run").disabled = true;
   setStatus("Running\u2026");
   try {
+    const body = $("json").value;
     const result = await api("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: $("json").value,
+      body,
     });
-    showResults(result);
+    clearCoverage();
+    showResults(result, JSON.parse(body));
     showValidity(result.validity);
     showTab("results");
     setStatus("Done");

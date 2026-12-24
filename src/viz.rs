@@ -18,7 +18,7 @@ const MAX_SPECTRUM_POINTS: usize = 2048;
 
 const MARGIN_LEFT: f64 = 70.0;
 const MARGIN_RIGHT: f64 = 20.0;
-const MARGIN_TOP: f64 = 36.0;
+const MARGIN_TOP: f64 = 48.0;
 const MARGIN_BOTTOM: f64 = 50.0;
 const WIDTH: f64 = 640.0;
 const HEIGHT: f64 = 400.0;
@@ -604,93 +604,131 @@ fn decimation(frames: usize, bins: usize, max_cells: usize) -> (usize, usize) {
     }
 }
 
-/// Spectrogram heatmap: one `<rect class="cell">` per (time, frequency) cell.
-///
-/// Frames are `fft_len` samples every `hop` samples. When there would be more
-/// than `max_cells` cells, frames are skipped and bins are merged (peak power)
-/// by the smallest integer factors that fit. Colour is normalised to the
-/// plot's own dB range.
-pub fn spectrogram_svg(
-    capture: &IqCaptureOut,
-    fft_len: usize,
-    hop: usize,
-    max_cells: usize,
-) -> Result<String> {
+/// Power spectral density over time: Hann-windowed short-time Fourier
+/// transform.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spectrogram {
+    /// Centre time of each frame, from the first sample.
+    pub times_s: Vec<f64>,
+    /// Frequency of each bin relative to the capture centre, increasing.
+    pub offsets_hz: Vec<f64>,
+    /// `psd_dbfs_per_hz[frame][bin]`, two-sided density of the complex samples
+    /// in dB relative to full scale squared per hertz.
+    pub psd_dbfs_per_hz: Vec<Vec<f64>>,
+    /// Frequency and time resolution of the window (its equivalent noise
+    /// bandwidth and duration).
+    pub noise_bandwidth_hz: f64,
+    pub window_s: f64,
+}
+
+/// Largest number of values returned by one spectrogram. The plots stream
+/// their frames and have no such limit.
+const MAX_STFT_VALUES: usize = 1 << 22;
+
+/// Number of whole frames; a capture shorter than the window gives one frame,
+/// padded with zeros.
+fn frame_count(capture: &IqCaptureOut, fft_len: usize, hop: usize) -> Result<usize> {
     check_fft_len(fft_len)?;
     check_rates(capture)?;
     if hop == 0 {
         return Err(SimError::InvalidArgument("hop must be at least 1".into()));
     }
-    if max_cells == 0 {
-        return Err(SimError::InvalidArgument(
-            "max_cells must be at least 1".into(),
-        ));
+    Ok(match capture.samples.len() {
+        0 => 0,
+        samples => samples.saturating_sub(fft_len) / hop + 1,
+    })
+}
+
+fn check_values(values: usize) -> Result<()> {
+    if values > MAX_STFT_VALUES {
+        return Err(SimError::DimensionLimit {
+            actual: values,
+            max: MAX_STFT_VALUES,
+        });
     }
+    Ok(())
+}
+
+/// Equivalent noise bandwidth of the Hann window.
+fn noise_bandwidth_hz(engine: &Periodogram, sample_rate_hz: f64) -> f64 {
+    let weight_sum: f64 = engine.window.iter().sum();
+    sample_rate_hz * engine.window_power / (weight_sum * weight_sum)
+}
+
+/// Power spectral density in dB of one frame, bins in increasing frequency.
+fn frame_psd(
+    engine: &mut Periodogram,
+    capture: &IqCaptureOut,
+    start: usize,
+    power: &mut [f64],
+    db: &mut [f64],
+) {
+    power.iter_mut().for_each(|p| *p = 0.0);
+    engine.accumulate(&capture.samples, start, power);
+    let scale = capture.sample_rate_hz * engine.window_power;
+    let n = power.len();
+    for (j, slot) in db.iter_mut().enumerate() {
+        let value = power[shifted(j, n)] / scale;
+        *slot = if value > 0.0 {
+            (10.0 * value.log10()).max(DB_FLOOR)
+        } else {
+            DB_FLOOR
+        };
+    }
+}
+
+/// Computes the spectrogram of a capture.
+pub fn spectrogram(capture: &IqCaptureOut, fft_len: usize, hop: usize) -> Result<Spectrogram> {
+    let frames = frame_count(capture, fft_len, hop)?;
+    check_values(frames.saturating_mul(fft_len))?;
     let fs = capture.sample_rate_hz;
-    let center = capture.center_frequency_hz;
-    let x_range = (center - fs / 2.0, center + fs / 2.0);
-    let title = format!("Spectrogram - {}", capture.id);
-    let samples = &capture.samples;
-    if samples.is_empty() {
-        let mut plot = Plot::new(
-            WIDTH,
-            HEIGHT,
-            &title,
-            "frequency (Hz)",
-            "time (s)",
-            x_range,
-            (0.0, 1.0),
-            true,
-        );
-        plot.no_data();
-        return Ok(plot.finish());
-    }
-    let frames = if samples.len() <= fft_len {
-        1
-    } else {
-        (samples.len() - fft_len).div_ceil(hop) + 1
-    };
-    let (frame_step, bin_step) = decimation(frames, fft_len, max_cells);
-    let rows = frames.div_ceil(frame_step);
-    let cols = fft_len.div_ceil(bin_step);
-
     let mut engine = Periodogram::new(fft_len);
+    let noise_bandwidth_hz = noise_bandwidth_hz(&engine, fs);
     let mut power = vec![0.0; fft_len];
-    let mut grid: Vec<f64> = Vec::with_capacity(rows * cols);
-    for row in 0..rows {
-        power.iter_mut().for_each(|p| *p = 0.0);
-        let start = row.saturating_mul(frame_step).saturating_mul(hop);
-        engine.accumulate(samples, start, &mut power);
-        let db: Vec<f64> = (0..fft_len)
-            .map(|j| engine.to_db(power[shifted(j, fft_len)], 1))
-            .collect();
-        grid.extend(
-            db.chunks(bin_step)
-                .map(|c| c.iter().copied().fold(DB_FLOOR, f64::max)),
-        );
+    let mut times_s = Vec::with_capacity(frames);
+    let mut psd = Vec::with_capacity(frames);
+    for frame in 0..frames {
+        let mut db = vec![0.0; fft_len];
+        frame_psd(&mut engine, capture, frame * hop, &mut power, &mut db);
+        times_s.push((frame * hop) as f64 / fs + 0.5 * fft_len as f64 / fs);
+        psd.push(db);
     }
-    let lo = grid.iter().copied().fold(f64::INFINITY, f64::min);
-    let hi = grid.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let span = hi - lo;
+    Ok(Spectrogram {
+        times_s,
+        offsets_hz: (0..fft_len)
+            .map(|j| (j as f64 - (fft_len / 2) as f64) * fs / fft_len as f64)
+            .collect(),
+        psd_dbfs_per_hz: psd,
+        noise_bandwidth_hz,
+        window_s: fft_len as f64 / fs,
+    })
+}
 
-    let row_samples = if frames == 1 {
-        fft_len
+/// Colour range of the heat maps, below the strongest cell.
+const DYNAMIC_RANGE_DB: f64 = 80.0;
+
+/// Frequency with a unit prefix.
+fn hertz(value: f64) -> String {
+    let (scale, unit) = if value.abs() >= 1e9 {
+        (1e9, "GHz")
+    } else if value.abs() >= 1e6 {
+        (1e6, "MHz")
+    } else if value.abs() >= 1e3 {
+        (1e3, "kHz")
     } else {
-        frame_step * hop
+        (1.0, "Hz")
     };
-    let duration = rows as f64 * row_samples as f64 / fs;
-    let mut plot = Plot::new(
-        WIDTH,
-        HEIGHT,
-        &title,
-        "frequency (Hz)",
-        "time (s)",
-        x_range,
-        (0.0, duration),
-        true,
-    );
-    plot.note(&format!("{} to {} dB", f2(lo), f2(hi)));
+    let text = format!("{:.6}", value / scale);
+    format!(
+        "{} {unit}",
+        text.trim_end_matches('0').trim_end_matches('.')
+    )
+}
+
+/// Draws rows of dB values (first row at the top, earliest time).
+fn heat_map(plot: &mut Plot, grid: &[f64], rows: usize, cols: usize, hi: f64, lo: f64) {
     let (cell_w, cell_h) = (plot.width / cols as f64, plot.height / rows as f64);
+    let span = hi - lo;
     let mut markup = String::new();
     for row in 0..rows {
         for col in 0..cols {
@@ -699,18 +737,245 @@ pub fn spectrogram_svg(
             } else {
                 0.0
             };
+            // A slight overlap avoids hairline gaps between rounded cells.
             let _ = writeln!(
                 markup,
                 "<rect class=\"cell\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\" shape-rendering=\"crispEdges\"/>",
                 f2(plot.left + col as f64 * cell_w),
                 f2(plot.top + row as f64 * cell_h),
-                f2(cell_w),
-                f2(cell_h),
+                f2(cell_w + 0.05),
+                f2(cell_h + 0.05),
                 ramp_color(t),
             );
         }
     }
     plot.mark(&markup);
+}
+
+/// Time-frequency axes whose limits are the outer edges of the cells.
+fn time_frequency_plot(
+    capture: &IqCaptureOut,
+    title: &str,
+    bin_hz: f64,
+    time_range: (f64, f64),
+) -> Plot {
+    let half = 0.5 * capture.sample_rate_hz;
+    Plot::new(
+        WIDTH,
+        HEIGHT,
+        title,
+        &format!(
+            "frequency offset from {} (Hz)",
+            hertz(capture.center_frequency_hz)
+        ),
+        "time (s)",
+        (-half - 0.5 * bin_hz, half - 0.5 * bin_hz),
+        time_range,
+        true,
+    )
+}
+
+/// Spectrogram heat map: one `<rect class="cell">` per (time, frequency) cell,
+/// coloured by power spectral density over 80 dB below the strongest cell.
+///
+/// Frames are whole windows of `fft_len` samples every `hop` samples. When
+/// there would be more than `max_cells` cells, neighbouring frames and bins are
+/// merged, keeping the peak, so short or narrow signals do not vanish.
+pub fn spectrogram_svg(
+    capture: &IqCaptureOut,
+    fft_len: usize,
+    hop: usize,
+    max_cells: usize,
+) -> Result<String> {
+    if max_cells == 0 {
+        return Err(SimError::InvalidArgument(
+            "max_cells must be at least 1".into(),
+        ));
+    }
+    let frames = frame_count(capture, fft_len, hop)?;
+    let fs = capture.sample_rate_hz;
+    let bin_hz = fs / fft_len as f64;
+    let title = format!("Spectrogram - {}", capture.id);
+    if frames == 0 {
+        let mut plot = time_frequency_plot(capture, &title, bin_hz, (0.0, 1.0));
+        plot.no_data();
+        return Ok(plot.finish());
+    }
+    let (frame_step, bin_step) = decimation(frames, fft_len, max_cells);
+    let rows = frames.div_ceil(frame_step);
+    let cols = fft_len.div_ceil(bin_step);
+    let mut grid = vec![DB_FLOOR; rows * cols];
+    let mut engine = Periodogram::new(fft_len);
+    let mut power = vec![0.0; fft_len];
+    let mut values = vec![0.0; fft_len];
+    for frame in 0..frames {
+        frame_psd(&mut engine, capture, frame * hop, &mut power, &mut values);
+        for (bin, &value) in values.iter().enumerate() {
+            let cell = &mut grid[(frame / frame_step) * cols + bin / bin_step];
+            *cell = cell.max(value);
+        }
+    }
+    let hi = grid.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let lowest = grid.iter().copied().fold(f64::INFINITY, f64::min);
+    let lo = lowest.max(hi - DYNAMIC_RANGE_DB);
+    // Each row covers its frames' hop intervals, centred on their window centres.
+    let start = 0.5 * (fft_len as f64 - hop as f64) / fs;
+    let end = start + (rows * frame_step * hop) as f64 / fs;
+    let mut plot = time_frequency_plot(capture, &title, bin_hz, (start, end));
+    plot.note(&format!(
+        "Hann {fft_len}: {} x {} s | {} to {} dBFS/Hz",
+        hertz(noise_bandwidth_hz(&engine, fs)),
+        format_args!("{:.3e}", fft_len as f64 / fs),
+        f2(lo),
+        f2(hi)
+    ));
+    heat_map(&mut plot, &grid, rows, cols, hi, lo);
+    Ok(plot.finish())
+}
+
+/// Energy of a capture moved to the time and frequency it comes from
+/// (reassignment method of Auger and Flandrin).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReassignedPoint {
+    pub time_s: f64,
+    /// Relative to the capture centre.
+    pub offset_hz: f64,
+    /// Squared magnitude of the transform, divided by the window energy.
+    pub power: f64,
+}
+
+/// Reassigned spectrogram: every short-time Fourier value is moved to the local
+/// centre of gravity of its energy. An isolated tone, pulse edge or chirp is
+/// located far more sharply than the window resolution; components closer than
+/// that resolution are still not separated.
+pub fn reassigned_spectrogram(
+    capture: &IqCaptureOut,
+    fft_len: usize,
+    hop: usize,
+) -> Result<Vec<ReassignedPoint>> {
+    let frames = frame_count(capture, fft_len, hop)?;
+    check_values(frames.saturating_mul(fft_len))?;
+    let mut points = Vec::new();
+    reassign(capture, fft_len, hop, frames, |p| points.push(p));
+    Ok(points)
+}
+
+/// Passes every reassigned value of the first `frames` frames to `visit`.
+fn reassign(
+    capture: &IqCaptureOut,
+    fft_len: usize,
+    hop: usize,
+    frames: usize,
+    mut visit: impl FnMut(ReassignedPoint),
+) {
+    let fs = capture.sample_rate_hz;
+    let n = fft_len as f64;
+    let fft = Fft::new(fft_len);
+    // Hann window, the window times time from its centre, and its derivative.
+    let mut windows = vec![[0.0; 3]; fft_len];
+    for (k, w) in windows.iter_mut().enumerate() {
+        let angle = 2.0 * PI * k as f64 / n;
+        let h = 0.5 - 0.5 * angle.cos();
+        *w = [h, (k as f64 - n / 2.0) * h, PI / n * angle.sin()];
+    }
+    let energy: f64 = windows.iter().map(|w| w[0] * w[0]).sum();
+    let mut re = vec![vec![0.0; fft_len]; 3];
+    let mut im = vec![vec![0.0; fft_len]; 3];
+    for frame in 0..frames {
+        for k in 0..fft_len {
+            let (i, q) = match capture.samples.get(frame * hop + k) {
+                Some(s) if s.i.is_finite() && s.q.is_finite() => (f64::from(s.i), f64::from(s.q)),
+                _ => (0.0, 0.0),
+            };
+            for (w, (re, im)) in windows[k].iter().zip(re.iter_mut().zip(im.iter_mut())) {
+                re[k] = i * w;
+                im[k] = q * w;
+            }
+        }
+        for (re, im) in re.iter_mut().zip(im.iter_mut()) {
+            fft.process(re, im);
+        }
+        let centre = (frame * hop) as f64 + n / 2.0;
+        for bin in 0..fft_len {
+            let (a, b) = (re[0][bin], im[0][bin]);
+            let power = a * a + b * b;
+            if power <= 1e-20 {
+                continue;
+            }
+            // Re(X_th / X_h) and Im(X_dh / X_h).
+            let delay = (re[1][bin] * a + im[1][bin] * b) / power;
+            let drift = (im[2][bin] * a - re[2][bin] * b) / power;
+            // Values far from their frame or bin are numerical noise.
+            if delay.abs() > n / 2.0 {
+                continue;
+            }
+            let signed = if bin < fft_len / 2 {
+                bin as f64
+            } else {
+                bin as f64 - n
+            };
+            let cycles = signed / n - drift / (2.0 * PI);
+            visit(ReassignedPoint {
+                time_s: (centre + delay) / fs,
+                offset_hz: (cycles - (cycles + 0.5).floor()) * fs,
+                power: power / energy,
+            });
+        }
+    }
+}
+
+/// Heat map of [`reassigned_spectrogram`], on a grid four times finer in
+/// frequency than the transform, in dB below the strongest cell.
+pub fn reassigned_spectrogram_svg(
+    capture: &IqCaptureOut,
+    fft_len: usize,
+    hop: usize,
+    max_cells: usize,
+) -> Result<String> {
+    if max_cells == 0 {
+        return Err(SimError::InvalidArgument(
+            "max_cells must be at least 1".into(),
+        ));
+    }
+    let frames = frame_count(capture, fft_len, hop)?;
+    let fs = capture.sample_rate_hz;
+    let title = format!("Reassigned spectrogram - {}", capture.id);
+    let duration = capture.samples.len().max(fft_len) as f64 / fs;
+    let fine = fft_len.saturating_mul(4);
+    let (frame_step, bin_step) = decimation(frames.max(1), fine, max_cells);
+    let cols = fine.div_ceil(bin_step);
+    let rows = ((duration * fs) as usize)
+        .div_ceil(frame_step.saturating_mul(hop))
+        .min(max_cells / cols)
+        .max(1);
+    let bin_hz = fs / cols as f64;
+    let mut plot = time_frequency_plot(capture, &title, bin_hz, (0.0, duration));
+    if frames == 0 {
+        plot.no_data();
+        return Ok(plot.finish());
+    }
+    let mut energy = vec![0.0; rows * cols];
+    reassign(capture, fft_len, hop, frames, |p| {
+        let row = ((p.time_s / duration * rows as f64).max(0.0) as usize).min(rows - 1);
+        // Cell centres sit at multiples of the cell width from the lower edge.
+        let col = ((p.offset_hz / fs + 0.5) * cols as f64).round() as usize % cols;
+        energy[row * cols + col] += p.power;
+    });
+    let peak = energy.iter().copied().fold(0.0_f64, f64::max);
+    let grid: Vec<f64> = energy
+        .iter()
+        .map(|&e| {
+            if e > 0.0 && peak > 0.0 {
+                (10.0 * (e / peak).log10()).max(-DYNAMIC_RANGE_DB)
+            } else {
+                -DYNAMIC_RANGE_DB
+            }
+        })
+        .collect();
+    plot.note(&format!(
+        "Hann {fft_len}, reassigned | -{DYNAMIC_RANGE_DB} to 0 dB below peak"
+    ));
+    heat_map(&mut plot, &grid, rows, cols, 0.0, -DYNAMIC_RANGE_DB);
     Ok(plot.finish())
 }
 

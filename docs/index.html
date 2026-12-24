@@ -209,8 +209,10 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <p><code>detected</code> is drawn from the SNR of that dwell, so its average over the fluctuation is <code>pd_swerling1</code>. Targets with a 3GPP fluctuation law have no <code>pd_swerling1</code>. Clutter and range or Doppler straddling losses are not modelled. The library also offers <code>ca_cfar</code> for a power profile. See the <code>scene_two_drones</code> example.</p>
 
 <h3>Coverage maps</h3>
-<p><code>coverage</code> evaluates every emitter at each point of a grid: <code>receiver_id</code> (template for antenna, noise figure and sample rate), <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>height_m</code> (above the terrain grid, or above <i>z</i> = 0 without one). A point holds the best server by received power, its power, SNR and SINR, computed as for a scene link, so it equals the single link budget at that position.</p>
-<p>Points within 1 m of an emitter or inside a building have no value: indoor reception is not modelled. Random propagation (<code>rician</code>) is rejected, and the grid is limited to 200,000 points times emitters. In GeoTIFF files each pixel centre is a grid point, in a transverse Mercator projection of WGS 84 centred on the scenario origin with unit scale; it matches the local East-North plane to a few centimetres within 10 km. CSV and KML give geodetic coordinates directly. See the <code>coverage_urban</code> example.</p>
+<p><code>coverage</code> computes link budgets on a grid: <code>receiver_id</code>, <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code>, <code>height_m</code> (above the terrain grid, or above <i>z</i> = 0 without one) and optional <code>upper_heights_m</code> (up to 15 higher layers).</p>
+<p><b>Emission coverage</b>: a copy of the receiver is moved over the grid, and a point holds the best server by received power. <b>Reception coverage</b> (<code>emitter_id</code> set): the receiver stays where it is and that emitter is moved over the grid; interference comes from the other emitters at their places. In both, a value equals the single link budget at that position.</p>
+<p>Spectra Studio draws the result on the map: the chosen height as a flat layer, and in the 3D view the volume of the cells at or above a threshold, each height standing for the slab halfway to its neighbours. See the <code>coverage_urban</code> and <code>coverage_reception</code> examples.</p>
+<p>Points within 1 m of the other end of the link, or inside a building, have no value: indoor reception is not modelled. Random propagation (<code>rician</code>) is rejected, and the grid is limited to 200,000 points times heights times emitters. In GeoTIFF files each pixel centre is a grid point, in a transverse Mercator projection of WGS 84 centred on the scenario origin with unit scale; it matches the local East-North plane to a few centimetres within 10 km. CSV and KML give geodetic coordinates directly. See the <code>coverage_urban</code> example.</p>
 
 <h3>Waveforms</h3>
 <div class="table"><table>
@@ -242,7 +244,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tr><td><code>ber</code></td><td><code>ber.csv</code></td></tr>
 <tr><td><code>micro-doppler</code></td><td><code>signal.npy</code>, <code>truth.json</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>coverage</code></td><td><code>coverage.csv</code>, <code>coverage.kml</code>, <code>received_power_dbm.tif</code>, <code>snr_db.tif</code>, <code>sinr_db.tif</code>, <code>validity_report.md</code></td></tr>
-<tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code></td></tr>
+<tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code>, <code>reassigned_spectrogram.svg</code></td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
 <tr><td><code>space-pass</code></td><td><code>pass.json</code>, <code>elevation.svg</code>, <code>doppler.svg</code></td></tr>
 </tbody>
@@ -277,6 +279,12 @@ model term [dB] = −10 log10(|h|²)</code></pre></li>
 </ul>
 <h3>Irregular Terrain Model</h3>
 <p>The Rust function <code>itm_point_to_point</code> computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), point-to-point mode, for 20 MHz to 20 GHz and antenna heights of 0.5 m to 3,000 m. It is a Rust translation (2026-12-24) of the <a href="https://github.com/NTIA/itm">ITM software</a> created by NTIA, provided without warranty. In a scenario, select it with <code>"kind": "itm"</code>. No terrain is downloaded.</p>
+<h3>Spectrograms</h3>
+<p>The spectrogram is a short-time Fourier transform with a Hann window of <i>N</i> samples (<code>--fft</code>) every <i>N</i>/8 samples, shown as a two-sided power spectral density in dB relative to full scale squared per hertz:</p>
+<pre class="eq"><code>PSD = |sum w[n] x[n] exp(-j 2 pi k n / N)|^2 / (fs sum w[n]^2)        ENBW = fs sum w^2 / (sum w)^2 = 1.5 fs / N</code></pre>
+<p>White noise of variance &sigma;&sup2; reads &sigma;&sup2;/<i>f<sub>s</sub></i>, and a tone of amplitude <i>A</i> at a bin centre reads <i>A</i>&sup2;/ENBW. Frequencies are offsets from the capture centre, times are window centres, and cells merged to fit the figure keep the peak. The window sets the resolution: ENBW in frequency and about <i>N</i>/<i>f<sub>s</sub></i> in time, and one cannot be improved without losing the other.</p>
+<p>The reassigned spectrogram (Auger and Flandrin, 1995) moves each value to the local centre of gravity of its energy, using two more transforms (window times time, and window derivative). An isolated tone, pulse edge or chirp is then located far more sharply than the window resolution; components closer than the resolution are still not separated, and noise looks speckled. Its colours are dB below the strongest cell.</p>
+
 <h3>Doppler</h3>
 <pre class="eq"><code>one-way link:      f_D [Hz] = −v_r / λ
 monostatic radar:  f_D [Hz] = −2 v_r / λ</code></pre>

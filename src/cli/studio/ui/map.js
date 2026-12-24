@@ -66,6 +66,7 @@ const StudioMap = (() => {
     let markers = [];
     let scene = { origin: null, objects: [] };
     let buildings = EMPTY;
+    let coverage = null;
 
     const blankStyle = () => ({
       version: 8,
@@ -101,6 +102,97 @@ const StudioMap = (() => {
         ], o.color)) };
     }
 
+    // Coverage is drawn on the map itself: one height as a flat layer, and in
+    // the 3D view every height as a volume of the cells above a threshold.
+    function addCoverageLayers() {
+      const labels = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+      if (!map.getSource("scenario-buildings")) {
+        map.addSource("scenario-buildings", { type: "geojson", data: EMPTY });
+        map.addLayer({
+          id: "scenario-buildings", source: "scenario-buildings", type: "fill-extrusion",
+          paint: { "fill-extrusion-color": "#5f5348", "fill-extrusion-opacity": 0.9,
+                   "fill-extrusion-height": ["get", "height"] },
+        });
+      }
+      if (!map.getSource("coverage-volume")) {
+        map.addSource("coverage-volume", { type: "geojson", data: EMPTY });
+        map.addLayer({
+          id: "coverage-volume", source: "coverage-volume", type: "fill-extrusion",
+          paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-opacity": 0.45,
+                   "fill-extrusion-base": ["get", "base"], "fill-extrusion-height": ["get", "top"] },
+        }, labels);
+      }
+    }
+
+    // Corner of the grid cells: `column` and `row` count cell edges.
+    function corner(grid, column, row) {
+      return toLonLat(grid.west + (column - 0.5) * grid.spacing,
+                      grid.south + (row - 0.5) * grid.spacing, scene.origin);
+    }
+
+    function coverageImage(data) {
+      const { columns, rows } = data.grid;
+      const canvas = document.createElement("canvas");
+      canvas.width = columns;
+      canvas.height = rows;
+      const context = canvas.getContext("2d");
+      data.values[data.layer].forEach((value, index) => {
+        if (value === null) return;
+        context.fillStyle = data.color(value);
+        context.fillRect(index % columns, rows - 1 - Math.floor(index / columns), 1, 1);
+      });
+      return canvas;
+    }
+
+    function volume(data) {
+      const { columns } = data.grid;
+      const h = data.heights;
+      // Each height stands for the slab reaching halfway to its neighbours.
+      const edges = [0, ...h.slice(1).map((v, i) => (v + h[i]) / 2)];
+      edges.push(h.length > 1 ? 2 * h[h.length - 1] - edges[edges.length - 1] : 2 * h[0]);
+      const features = [];
+      data.values.forEach((layer, level) => {
+        layer.forEach((value, index) => {
+          if (value === null || value < data.threshold) return;
+          const column = index % columns;
+          const row = Math.floor(index / columns);
+          features.push({
+            type: "Feature",
+            properties: { color: data.color(value), base: edges[level], top: edges[level + 1] },
+            geometry: { type: "Polygon", coordinates: [[
+              corner(data.grid, column, row), corner(data.grid, column + 1, row),
+              corner(data.grid, column + 1, row + 1), corner(data.grid, column, row + 1),
+              corner(data.grid, column, row),
+            ]] },
+          });
+        });
+      });
+      return { type: "FeatureCollection", features };
+    }
+
+    function drawCoverage() {
+      if (!ready || !scene.origin) return;
+      const data = coverage;
+      map.getSource("scenario-buildings").setData({ type: "FeatureCollection",
+        features: (data?.buildings ?? []).map((b) => {
+          const ring = b.footprint_enu_m.map((p) => toLonLat(p[0], p[1], scene.origin));
+          return { type: "Feature", properties: { height: is3d ? b.height_m : 0 },
+                   geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] } };
+        }) });
+      map.getSource("coverage-volume").setData(data && is3d ? volume(data) : EMPTY);
+      if (map.getLayer("coverage")) map.removeLayer("coverage");
+      if (map.getSource("coverage")) map.removeSource("coverage");
+      if (!data) return;
+      const { columns, rows } = data.grid;
+      map.addSource("coverage", { type: "canvas", canvas: coverageImage(data), animate: false, coordinates: [
+        corner(data.grid, 0, rows), corner(data.grid, columns, rows),
+        corner(data.grid, columns, 0), corner(data.grid, 0, 0),
+      ] });
+      map.addLayer({ id: "coverage", source: "coverage", type: "raster",
+                     paint: { "raster-opacity": is3d ? 0.4 : 0.65, "raster-resampling": "nearest",
+                              "raster-fade-duration": 0 } }, "coverage-volume");
+    }
+
     function addLayers() {
       for (const id of ["grid", "velocity", "user-buildings"]) {
         if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
@@ -115,6 +207,7 @@ const StudioMap = (() => {
         paint: { "fill-extrusion-color": "#8d7b68", "fill-extrusion-opacity": 0.85,
                  "fill-extrusion-height": ["get", "height"] },
       });
+      addCoverageLayers();
       lineLayer("velocity", 3);
       if (online && !map.getSource("dem")) {
         map.addSource("dem", { type: "raster-dem", tiles: [DEM_TILES], tileSize: 256,
@@ -123,6 +216,7 @@ const StudioMap = (() => {
       ready = true;
       applyDimension();
       refresh();
+      drawCoverage();
     }
 
     function refresh() {
@@ -176,12 +270,17 @@ const StudioMap = (() => {
     function fit() {
       if (!map || !scene.origin) return;
       const points = scene.objects.map((o) => toLonLat(o.position[0], o.position[1], scene.origin));
+      if (coverage) {
+        points.push(corner(coverage.grid, 0, 0),
+                    corner(coverage.grid, coverage.grid.columns, coverage.grid.rows));
+      }
       if (!points.length) points.push(toLonLat(0, 0, scene.origin));
       const bounds = points.reduce((b, p) => b.extend(p),
                                    new maplibregl.LngLatBounds(points[0], points[0]));
       map.fitBounds(bounds, { padding: { top: 60, bottom: 60, left: 50, right: 170 },
                               maxZoom: 17, pitch: 0, bearing: 0, duration: 0 });
-      if (is3d) map.jumpTo({ ...TILT, zoom: map.getZoom() - TILT_ZOOM });
+      // A coverage grid is already the whole area of interest: keep it large.
+      if (is3d) map.jumpTo({ ...TILT, zoom: map.getZoom() - (coverage ? 0 : TILT_ZOOM) });
     }
 
     function start() {
@@ -223,11 +322,19 @@ const StudioMap = (() => {
         is3d = value;
         if (!map) return;
         applyDimension();
+        drawCoverage();
         fit();
       },
       setBuildings(collection) {
         buildings = collection ?? EMPTY;
         refresh();
+      },
+      // `refit` also brings the whole grid into view.
+      setCoverage(data, refit) {
+        coverage = data;
+        if (!map) return;
+        drawCoverage();
+        if (refit) fit();
       },
       resize() { map?.resize(); },
     };

@@ -171,6 +171,11 @@
     "spacing_m": 5.0,
     "columns": 64,
     "rows": 48,
-    "height_m": 1.5
+    "height_m": 1.5,
+    "upper_heights_m": [
+      6.0,
+      12.0,
+      20.0
+    ]
   }
 }
