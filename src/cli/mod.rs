@@ -155,10 +155,13 @@ enum Command {
         #[arg(long, default_value_t = 256)]
         fft: usize,
     },
-    /// Predict a ground-station pass from a TLE: az/el, range, Doppler and Doppler rate.
+    /// Predict a ground-station pass from a TLE or OMM: az/el, range, Doppler and Doppler rate.
     SpacePass {
-        /// Path to the pass config JSON (TLE, ground station, time grid, carrier, EOP file).
+        /// Path to the pass config JSON (TLE or OMM, ground station, time grid, carrier, EOP file).
         config: PathBuf,
+        /// Use the prediction rows of a finals2000A file (derived LOD, zero dX/dY where blank).
+        #[arg(long)]
+        eop_predictions: bool,
         /// Output directory.
         #[arg(long, default_value = "artifacts/space-pass")]
         out: PathBuf,
@@ -255,7 +258,11 @@ fn dispatch(command: Command) -> Result<()> {
             force,
         ),
         Command::Plot { capture, out, fft } => plot_cmd::run(&capture, &out, fft),
-        Command::SpacePass { config, out } => space_pass::run(&config, &out),
+        Command::SpacePass {
+            config,
+            out,
+            eop_predictions,
+        } => space_pass::run(&config, &out, eop_predictions),
         Command::Examples { action } => match action {
             ExamplesAction::List => examples::run_list(),
             ExamplesAction::Show { name } => examples::run_show(&name),

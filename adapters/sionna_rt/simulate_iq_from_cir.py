@@ -71,6 +71,12 @@ def build_capture(scenario, cir):
     a=a[valid]; delays=delays[valid]; doppler=doppler[valid]
     if len(a)==0: raise SystemExit('CIR contains no finite path')
 
+    wave=emitter['waveform']
+    shifts=doppler+carrier*float(receiver['oscillator_ppm'])*1e-6
+    if wave['kind']=='ofdm': highest=(int(wave['subcarriers'])-1)/2*float(wave['subcarrier_spacing_hz'])+np.max(np.abs(shifts))
+    else: highest=np.max(np.abs(float(wave['offset_hz'])+shifts))
+    if highest>fs/2: raise SystemExit('signal frequency exceeds the Nyquist limit of the sample rate')
+
     # The emitter power is the average over the capture window.
     kind=emitter['waveform']['kind']
     reference_rms=float(np.sqrt(np.mean(np.abs(waveform(kind,t,emitter['waveform'],bandwidth))**2)))

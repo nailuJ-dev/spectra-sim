@@ -119,3 +119,50 @@ fn agc_levels_the_total_signal_plus_noise_power() {
         );
     }
 }
+
+#[test]
+fn a_carrier_beyond_the_nyquist_frequency_is_rejected() {
+    let (mut scenario, _) = capture(30.0);
+    let fs = scenario.receiver("sensor-1").unwrap().sample_rate_hz;
+    let ofdm = |spacing_hz| Waveform::Ofdm {
+        subcarriers: 3,
+        subcarrier_spacing_hz: spacing_hz,
+    };
+    for (waveform, accepted) in [
+        (
+            Waveform::ContinuousTone {
+                offset_hz: 0.49 * fs,
+            },
+            true,
+        ),
+        (
+            Waveform::ContinuousTone {
+                offset_hz: 0.51 * fs,
+            },
+            false,
+        ),
+        (
+            Waveform::ContinuousTone {
+                offset_hz: -2.5 * fs,
+            },
+            false,
+        ),
+        (ofdm(0.49 * fs), true),
+        (ofdm(0.51 * fs), false),
+    ] {
+        for emitter in &mut scenario.emitters {
+            emitter.waveform = waveform.clone();
+            emitter.bandwidth_hz = 2.0 * fs;
+        }
+        let result = simulate_iq(
+            scenario.emitter("emitter-alpha").unwrap(),
+            scenario.receiver("sensor-1").unwrap(),
+            scenario.environment,
+            scenario.propagation,
+            0,
+            64,
+            7,
+        );
+        assert_eq!(result.is_ok(), accepted, "{waveform:?}");
+    }
+}

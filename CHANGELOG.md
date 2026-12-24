@@ -7,6 +7,14 @@
 - The Sionna RT adapter applies the same noise and AGC rules.
 - The Sionna RT adapter applies the Doppler shift of each path, keeps fractional-sample delays and applies the scenario antenna losses. It rejects a CIR traced at another frequency.
 - Sionna RT 2.2.1 replaces 2.0.1. The exporter gains `--tx-pattern` and `--rx-pattern`.
+- `fresnel_coefficients` includes conductivity in the refraction angle and takes the decaying branch, which fixes the sign of the total-internal-reflection phase.
+- UT1-UTC interpolation no longer ramps through a leap second.
+- OCM trajectory times relative to `EPOCH_TZERO` are accepted.
+- I/Q generation rejects a carrier or subcarrier beyond the Nyquist frequency instead of aliasing it.
+
+### Added
+- `space-pass` accepts a CCSDS OMM (`.json`, `.kvn`, `.xml`) in place of a TLE.
+- `space-pass --eop-predictions` uses the `finals2000A` prediction rows.
 
 ### Compatibility
 - SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Field names and schemas are unchanged.

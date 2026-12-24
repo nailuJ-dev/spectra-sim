@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::interfaces::normal_wavenumber;
 use crate::materials::Complex64;
 use crate::{propagation_constant, MaterialProperties, Polarization, Result, SimError};
 
@@ -141,11 +142,7 @@ pub fn propagate_stack(
         if index == 0 {
             tangential = gamma.beta_rad_per_m * incidence_rad.sin();
         }
-        let mut normal =
-            (wavenumber * wavenumber - Complex64::new(tangential * tangential, 0.0)).sqrt();
-        if normal.im > 0.0 {
-            normal = normal.scale(-1.0);
-        }
+        let normal = normal_wavenumber(wavenumber, tangential);
         waves.push(LayerWave {
             wavenumber,
             normal,

@@ -112,7 +112,8 @@ class CirToIqTests(unittest.TestCase):
         wrong_doppler = cir(data, [(1e-3, 0.0, 0.0)])
         wrong_doppler['doppler_hz'] = [[[0.0, 1.0]]]
         nothing_arrives = cir(data, [(1e-3, 1.0, 0.0)])
-        for artifact in (wrong_frequency, wrong_doppler, nothing_arrives):
+        aliased = cir(data, [(1e-3, 0.0, data['receivers'][0]['sample_rate_hz'])])
+        for artifact in (wrong_frequency, wrong_doppler, nothing_arrives, aliased):
             with self.assertRaises(SystemExit):
                 build_capture(data, artifact)
 
