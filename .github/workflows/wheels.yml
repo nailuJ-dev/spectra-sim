@@ -1,0 +1,100 @@
+# Builds the Python wheels and source distribution, then installs each of them
+# into an empty environment. Runs on packaging changes and is reused by the
+# release workflow.
+name: wheels
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - ".github/workflows/wheels.yml"
+      - "bindings/python/**"
+      - "tools/wheel_smoke.py"
+      - "Cargo.toml"
+      - "Cargo.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, extra: "--zig --compatibility manylinux2014" }
+          - { label: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, extra: "--zig --compatibility manylinux2014" }
+          - { label: macos-arm64, os: macos-latest, target: aarch64-apple-darwin, extra: "" }
+          - { label: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin, extra: "" }
+          - { label: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc, extra: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check "maturin[zig]>=1.9,<2"
+      - name: Build the wheel
+        shell: bash
+        run: maturin build --release --locked -m bindings/python/Cargo.toml --target ${{ matrix.target }} ${{ matrix.extra }} --out dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wheel-${{ matrix.label }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check "maturin>=1.9,<2"
+      - run: maturin sdist -m bindings/python/Cargo.toml --out dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wheel-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  install:
+    needs: [build, sdist]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: linux-x86_64, os: ubuntu-latest, artifact: wheel-linux-x86_64, python: "3.9" }
+          - { label: linux-aarch64, os: ubuntu-24.04-arm, artifact: wheel-linux-aarch64, python: "3.12" }
+          - { label: macos-arm64, os: macos-latest, artifact: wheel-macos-arm64, python: "3.12" }
+          - { label: windows-x86_64, os: windows-latest, artifact: wheel-windows-x86_64, python: "3.13" }
+          - { label: source, os: ubuntu-latest, artifact: wheel-sdist, python: "3.12" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Install into an empty environment and run a simulation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/smoke"
+          bin="$RUNNER_TEMP/smoke/bin"
+          [ -d "$bin" ] || bin="$RUNNER_TEMP/smoke/Scripts"
+          "$bin/python" -m pip install --disable-pip-version-check dist/*
+          "$bin/python" -I tools/wheel_smoke.py examples/scenarios/sigint_urban.json

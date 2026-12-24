@@ -58,6 +58,6 @@ as the CLI does. Library errors become `ValueError` (I/O errors become
 - The package version is taken from `bindings/python/Cargo.toml`
   (`dynamic = ["version"]` in `pyproject.toml`), which must equal the root
   crate's version; the test suite checks `__version__` against the root crate.
-- Building an sdist or `pip install` from source needs the core crate (a path
-  dependency on `../..`) bundled alongside; publishing to PyPI is out of scope
-  for now.
+- The source distribution bundles the core crate (a path dependency on
+  `../..`); installing it needs Rust 1.85 or later. Publishing is described in
+  `docs/RELEASE.md`.
