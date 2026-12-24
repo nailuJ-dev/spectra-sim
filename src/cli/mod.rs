@@ -4,6 +4,7 @@ mod ber_cmd;
 mod coverage_cmd;
 mod examples;
 mod io;
+mod micro_cmd;
 mod plot_cmd;
 mod replay_cmd;
 #[cfg(feature = "schema")]
@@ -109,6 +110,14 @@ enum Command {
         scenario: PathBuf,
         /// Output directory.
         #[arg(long, default_value = "artifacts/coverage")]
+        out: PathBuf,
+    },
+    /// Simulate the micro-Doppler echo of a rotor drone or a bird.
+    MicroDoppler {
+        /// Path to the dwell configuration (see `examples show micro_doppler_quadcopter`).
+        config: PathBuf,
+        /// Output directory.
+        #[arg(long, default_value = "artifacts/micro-doppler")]
         out: PathBuf,
     },
     /// Apply domain randomization to a scenario.
@@ -274,6 +283,7 @@ fn dispatch(command: Command) -> Result<()> {
         Command::Cuas { scenario, out } => cmd_cuas(&scenario, &out),
         Command::Scene { scenario, out } => cmd_scene(&scenario, &out),
         Command::Coverage { scenario, out } => coverage_cmd::run(&scenario, &out),
+        Command::MicroDoppler { config, out } => micro_cmd::run(&config, &out),
         Command::Randomize {
             scenario,
             randomization,

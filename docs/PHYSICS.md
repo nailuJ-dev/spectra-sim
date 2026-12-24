@@ -70,6 +70,8 @@ The inputs are limited to antenna heights of 0.5 m to 3000 m, 20 MHz to 20 GHz a
 
 For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. `doppler_spread_hz` is the one-sided maximum tip Doppler shift, so blade returns occupy plus or minus that value around the body line. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.
 
+The `micro-doppler` time signal is separate from this. It adds to a body of magnitude 1 the echo of each blade, `a int_r1^r2 exp(j k q l) dl / (r2 - r1) = a sinc(k q (r2 - r1)/2) exp(j k q (r1 + r2)/2)`, with `k = 4 pi / lambda` and `q = cos(el) cos(theta - az)`, or of five points per wing with fixed random phases, `q = +-cos(el) sin(az) cos(psi) + sin(el) sin(psi)`, `psi = A cos(2 pi f t)`. Far field, no occlusion, amplitudes given as inputs.
+
 ## OFDM modulation and bit error rate
 
 `x(t) = N^-1/2 sum_k a_k exp(j 2 pi f_k (t - T_cp))` over one symbol of duration `T_cp + 1/df`, with `f_k = (k - floor(N/2)) df` and unit mean power symbols `a_k`. For Gray square M-QAM in white noise each axis is an independent PAM signal of `sqrt(M)` levels with noise variance `N0/2`; the bit error rate is the sum, over sent and decided levels, of the probability of the decision region times the number of differing bits. `Eb` excludes the cyclic prefix energy. `Q` uses a fit with fractional error below 1.2e-7.

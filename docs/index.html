@@ -137,6 +137,7 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
 <tr><td><code>ber</code></td><td>OFDM bit error rates in white noise, measured and exact</td><td><code>--out</code> (<code>artifacts/ber</code>), <code>--max-eb-n0-db</code> (16), <code>--bits</code> (200,000), <code>--seed</code> (1)</td></tr>
 <tr><td><code>coverage &lt;scenario&gt;</code></td><td>Coverage map of the <code>coverage</code> block</td><td><code>--out</code> (<code>artifacts/coverage</code>)</td></tr>
+<tr><td><code>micro-doppler &lt;config&gt;</code></td><td>Echo of a rotor drone or a bird over one dwell</td><td><code>--out</code> (<code>artifacts/micro-doppler</code>)</td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
@@ -236,6 +237,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tr><td><code>cuas</code></td><td><code>radar_truth.json</code>, <code>cuas_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with ISAC also <code>isac_truth.json</code> and <code>cuas_isac_scenario.json</code></td></tr>
 <tr><td><code>scene</code></td><td><code>scene.json</code> (one entry per time step), <code>replay_manifest.json</code>, <code>validity_report.md</code></td></tr>
 <tr><td><code>ber</code></td><td><code>ber.csv</code></td></tr>
+<tr><td><code>micro-doppler</code></td><td><code>signal.npy</code>, <code>truth.json</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>coverage</code></td><td><code>coverage.csv</code>, <code>coverage.kml</code>, <code>received_power_dbm.tif</code>, <code>snr_db.tif</code>, <code>sinr_db.tif</code>, <code>validity_report.md</code></td></tr>
 <tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
@@ -334,6 +336,14 @@ N [dBm] = 10 log10(1000 N)</code></pre>
 spread [Hz] = 2 v_tip × aspect / λ        (one-sided maximum)
 index       = spread / (spread + 500 Hz)  (heuristic, experimental)</code></pre>
 <p>aspect is the horizontal length of the line-of-sight unit vector (rotor discs are assumed horizontal). The index is a heuristic and marks the run <code>EXPERIMENTAL</code>.</p>
+<h3>Micro-Doppler time signal</h3>
+<p><code>micro-doppler</code> simulates the echo of a distant target as a body of magnitude 1 plus moving parts, with <i>k</i> = 4&pi;/&lambda; and <i>q</i> the projection of the part direction on the line of sight toward the radar:</p>
+<pre class="eq"><code>rotor blade from r1 to r2:  a sinc(k q (r2 - r1) / 2) exp(j k q (r1 + r2) / 2),   q = cos(elevation) cos(blade angle - azimuth)
+wing, five points at r_n:   (a / sqrt 5) sum exp(j (k q r_n + phi_n)),             q = +-cos(el) sin(az) cos(psi) + sin(el) sin(psi)
+wing angle:                 psi(t) = A cos(2 pi f t)
+body:                       exp(-j k v_r t)                                        (v_r positive when receding)</code></pre>
+<p>The largest shift about the body line is 2 v<sub>tip</sub> cos(el) / &lambda; for blades, and at most 2 L A 2&pi;f sqrt(cos&sup2;el sin&sup2;az + sin&sup2;el) / &lambda; for wings. A rotor with an even number of blades <i>N</i> flashes <i>N</i> f<sub>rot</sub> times a second, with an odd number 2<i>N</i> f<sub>rot</sub>. Each rotor has its own random start angle and speed. See the examples <code>micro_doppler_quadcopter</code> and <code>micro_doppler_bird</code>.</p>
+
 <h3>Simulated measurement</h3>
 <p>The sensor frame in <code>cuas_scenario.json</code> is one dwell:</p>
 <ol>

@@ -80,6 +80,11 @@ fn refuse_foreign(request: &Request, port: u16) -> Option<Response> {
     None
 }
 
+/// Embedded examples that are scenarios, not settings of another command.
+fn is_scenario(name: &str) -> bool {
+    name != "randomization" && !name.starts_with("micro_doppler")
+}
+
 pub fn handle(request: &Request, port: u16) -> Response {
     if let Some(refusal) = refuse_foreign(request, port) {
         return refusal;
@@ -99,7 +104,7 @@ pub fn handle(request: &Request, port: u16) -> Response {
             // `randomization` configures `randomize`; it is not a scenario.
             let names: Vec<_> = examples::list()
                 .into_iter()
-                .filter(|name| *name != "randomization")
+                .filter(|name| is_scenario(name))
                 .collect();
             json_response(200, &json!({ "examples": names }))
         }
@@ -239,7 +244,7 @@ mod tests {
     #[test]
     fn every_embedded_scenario_runs() {
         for name in examples::list() {
-            if name == "randomization" {
+            if !is_scenario(name) {
                 continue;
             }
             let body = examples::show(name).expect("example");

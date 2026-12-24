@@ -8,6 +8,7 @@
 - Release workflow: Python wheels for five platforms and a source distribution, clean install tests, scientific validation reports and build provenance on the GitHub Release, optional PyPI upload through trusted publishing (`docs/RELEASE.md`).
 - Scene `capture`: an I/Q snapshot of all emitters at every step.
 - SigMF export now fills `annotations`: emitter label, sample range and frequency edges, one box per pulse for pulse trains.
+- `micro-doppler` command and `simulate_micro_doppler`: slow-time echo of a rotor drone or a flapping bird, with spectrogram and truth; `micro_doppler_quadcopter` and `micro_doppler_bird` examples.
 - Coverage maps: a `coverage` block and the `coverage` command give the best server, received power, SNR and SINR on a grid, as CSV, KML and WGS 84 GeoTIFF files. `coverage_urban` example; Spectra Studio shows the map.
 
 ## 0.7.0 (unreleased)

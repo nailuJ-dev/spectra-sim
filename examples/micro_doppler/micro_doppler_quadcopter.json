@@ -1,0 +1,20 @@
+{
+  "carrier_frequency_hz": 10000000000.0,
+  "sample_rate_hz": 40000.0,
+  "samples": 8000,
+  "elevation_deg": 15.0,
+  "radial_velocity_mps": -8.0,
+  "motion": {
+    "kind": "rotorcraft",
+    "rotors": 4,
+    "blades_per_rotor": 2,
+    "root_radius_m": 0.02,
+    "tip_radius_m": 0.12,
+    "arm_length_m": 0.18,
+    "rpm": 6000.0,
+    "rpm_spread_fraction": 0.05
+  },
+  "part_to_body_db": -12.0,
+  "snr_db": 20.0,
+  "seed": 1
+}
