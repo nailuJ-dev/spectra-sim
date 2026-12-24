@@ -18,6 +18,7 @@
 - ISAC coherent time includes the NR normal cyclic prefix.
 
 ### Added
+- `itm_point_to_point`: the NTIA Irregular Terrain Model (point-to-point mode) over a user-provided terrain profile.
 - `space-pass` accepts a CCSDS OMM (`.json`, `.kvn`, `.xml`) in place of a TLE.
 - `space-pass --eop-predictions` uses the `finals2000A` prediction rows.
 

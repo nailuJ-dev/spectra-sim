@@ -71,8 +71,49 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | antenna patterns | all jobs | isotropic: validated reference; Gaussian, elliptical, tabulated: validated with warnings | analytic main-lobe approximations / user-supplied tables |
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
 | `rcs_constant` | C-UAS | validated with warnings | Swerling I in the sensor frame only, no aspect dependence |
+| Irregular Terrain Model (`itm_point_to_point`) | Rust library only | not part of the validity report yet | NTIA ITM, point-to-point mode; matches the reference C++ results |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
+
+### Terrain propagation (Irregular Terrain Model)
+
+`itm_point_to_point` computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), from 20 MHz to 20 GHz.
+
+```rust
+use spectra_sim::{
+    itm_point_to_point, ItmClimate, ItmLink, ItmPolarization, ItmStatistics,
+    ItmVariabilityMode, TerrainProfile,
+};
+
+// Heights above sea level every 100 m, with a 60 m ridge in the middle.
+let mut elevations_m = vec![50.0; 101];
+elevations_m[50] = 110.0;
+let profile = TerrainProfile { spacing_m: 100.0, elevations_m };
+let link = ItmLink {
+    tx_height_m: 30.0,
+    rx_height_m: 2.0,
+    frequency_hz: 450.0e6,
+    polarization: ItmPolarization::Vertical,
+    climate: ItmClimate::ContinentalTemperate,
+    surface_refractivity: 301.0,
+    ground_permittivity: 15.0,
+    ground_conductivity_s_per_m: 0.005,
+};
+let median = ItmStatistics {
+    mode: ItmVariabilityMode::Accidental,
+    eliminate_location_variability: false,
+    eliminate_situation_variability: false,
+    time_percent: 50.0,
+    location_percent: 50.0,
+    situation_percent: 50.0,
+};
+let prediction = itm_point_to_point(&profile, &link, &median)?;
+println!("{:.1} dB ({:?})", prediction.basic_transmission_loss_db, prediction.mode);
+```
+
+The library does not download terrain: you provide the profile. The area mode is not included, and scenario files cannot select this model yet. Check `warnings` in the result before using it.
+
+This is a modified version (Rust translation, 2026-12-24) of the [ITM software](https://github.com/NTIA/itm) created by the National Telecommunications and Information Administration (NTIA). NTIA provides it "as is", without warranty.
 
 ### Satellite pass prediction
 
