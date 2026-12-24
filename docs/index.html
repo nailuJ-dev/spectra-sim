@@ -134,9 +134,11 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>plot &lt;capture&gt;</code></td><td>Constellation, spectrum and spectrogram SVG</td><td><code>--out</code> (<code>artifacts/plots</code>), <code>--fft</code> (256, a power of two)</td></tr>
 <tr><td><code>space-pass &lt;config&gt;</code></td><td>Satellite pass prediction</td><td><code>--out</code> (<code>artifacts/space-pass</code>), <code>--eop-predictions</code></td></tr>
 <tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
+<tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
 </table></div>
+<p><code>studio</code> serves <code>http://127.0.0.1:8787</code> on the loopback interface only. Its map (MapLibre GL JS, WebGL 2) has a plan and a 3D view. With <b>Online background</b> ticked, the browser loads streets and buildings from OpenFreeMap and relief from Terrain Tiles, so those services see the area viewed; untick it for sensitive locations or offline use. The background, relief and buildings are for orientation and do not change the results. Studio runs are limited to 1,048,576 samples.</p>
 <p><code>--seeds</code> is a half-open range of at most 100,000 seeds: <code>0..16</code> runs seeds 0 to 15.</p>
 <div class="table"><table>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
