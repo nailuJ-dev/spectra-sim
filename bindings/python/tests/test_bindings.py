@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCENARIOS = ROOT / "examples" / "scenarios"
 
 # Pinned in tests/sdk_contracts.rs (`output_hash_is_unchanged`) for sigint_urban.json.
-URBAN_OUTPUT_SHA256 = "a40a02e982b9d8223132993f27274fc26cc86516b0cff5c507b94a34f6766cc2"
+URBAN_OUTPUT_SHA256 = "34d0bdfb07da660438e744e7c60505e2a62821f0bc235c0045f2a7d49510a242"
 
 
 def load(name):

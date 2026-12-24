@@ -1,5 +1,15 @@
 ## Unreleased
 
+### Fixed
+- I/Q samples now carry thermal noise `kTF * fs` over the sampled bandwidth. Previously the noise of the occupied bandwidth was spread over the whole sample rate, which understated its density by `fs / B`. `thermal_noise_dbm` and `snr_db` keep their meaning (referred to the occupied bandwidth).
+- The AGC levels the total signal plus noise power instead of the signal alone, so low-SNR captures no longer saturate the ADC.
+- `propagate_stack` now follows refraction and includes all multiple reflections; it previously applied each interface at the incidence angle and ignored reflections.
+- The Sionna RT adapter applies the same noise and AGC rules.
+
+### Compatibility
+- SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Field names and schemas are unchanged.
+- `propagate_stack` returns different gains for stacks with two or more layers, or at oblique incidence.
+
 ## 0.6.0
 
 ### Added

@@ -54,7 +54,7 @@ fn output_hash_is_unchanged() {
     let run = urban_run();
     assert_eq!(
         run.manifest.output_sha256,
-        "a40a02e982b9d8223132993f27274fc26cc86516b0cff5c507b94a34f6766cc2"
+        "34d0bdfb07da660438e744e7c60505e2a62821f0bc235c0045f2a7d49510a242"
     );
 }
 

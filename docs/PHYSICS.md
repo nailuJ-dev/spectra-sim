@@ -8,14 +8,29 @@ The Rician and two-ray modes are useful for fast statistical coverage, training 
 
 ## Noise and receiver chain
 
-Thermal noise is computed from Boltzmann's constant, absolute temperature and occupied bandwidth, with receiver noise figure added in dB. The reference receiver then applies:
+Thermal noise has the one-sided power spectral density `k T F` (Boltzmann's constant, absolute temperature, linear noise factor). Two bandwidths matter:
 
-1. deterministic AGC preserving the simulated SNR;
+- the occupied bandwidth `B = min(emitter bandwidth, sample rate)`. The exported `thermal_noise_dbm = 10 log10(1000 k T B) + NF` and `snr_db = received_power_dbm - thermal_noise_dbm` are referred to it;
+- the sampled bandwidth `fs`. Complex I/Q samples carry white noise of power `k T F fs`, so the ratio of signal power to total noise power in the samples is `snr_db - 10 log10(fs / B)`.
+
+The signal power is the average over the capture window, including the off time of a pulse train.
+
+The reference receiver applies, in this order:
+
+1. deterministic AGC that sets the expected total RMS (signal plus noise) to `agc_target_rms`, preserving the SNR;
 2. oscillator ppm error;
 3. phase-noise random walk;
-4. I/Q gain and phase imbalance;
-5. additive complex Gaussian noise;
+4. additive complex Gaussian noise;
+5. I/Q gain and phase imbalance;
 6. bounded ADC quantization.
+
+## Layered media
+
+`propagate_stack` computes coherent plane-wave transmission through planar slabs, with all multiple reflections (Airy recursion, `exp(+j omega t)` convention). The first and last layers are semi-infinite; their thickness is a reference distance. The tangential wavenumber `kx = Re(k0) sin(theta)` is the same in every layer and `kz = sqrt(k^2 - kx^2)` takes the decaying branch, so total internal reflection and conductive media are handled. The returned gain is an E-field amplitude ratio, not a transmitted power fraction.
+
+Validation: closed-form quarter-wave, half-wave, oblique Airy, critical-angle and Fresnel cases in `tests/layered_media.rs`.
+
+Limits: planar, homogeneous, isotropic layers and a single plane wave. `fresnel_coefficients` on its own still ignores conductivity in the refraction angle.
 
 ## Doppler
 
