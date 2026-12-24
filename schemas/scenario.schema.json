@@ -141,6 +141,50 @@
         }
       ]
     },
+    "Building": {
+      "additionalProperties": false,
+      "description": "A vertical prism standing on the ground.",
+      "properties": {
+        "footprint_enu_m": {
+          "description": "Corners `[east, north]` in metres, in order, without repeating the first.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "height_m": {
+          "description": "Flat roof height above the ground.",
+          "format": "double",
+          "type": "number"
+        },
+        "material": {
+          "$ref": "#/definitions/BuildingMaterial"
+        }
+      },
+      "required": [
+        "footprint_enu_m",
+        "height_m",
+        "material"
+      ],
+      "type": "object"
+    },
+    "BuildingMaterial": {
+      "description": "Wall materials of ITU-R P.2040.",
+      "enum": [
+        "concrete",
+        "brick",
+        "glass",
+        "wood",
+        "metal"
+      ],
+      "type": "string"
+    },
     "CooperativeIdentity": {
       "additionalProperties": false,
       "properties": {
@@ -533,6 +577,34 @@
             "surface_refractivity",
             "time_percent",
             "variability_mode"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Free space with diffraction over the roofs of `Scenario::buildings` and one reflection off their walls. See [`Scenario::link_propagation`].",
+          "properties": {
+            "kind": {
+              "enum": [
+                "buildings"
+              ],
+              "type": "string"
+            },
+            "polarization": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ItmPolarization"
+                }
+              ],
+              "description": "Antenna polarization, used by the wall reflections."
+            },
+            "reflections": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "polarization",
+            "reflections"
           ],
           "type": "object"
         },
@@ -1025,6 +1097,13 @@
     }
   },
   "properties": {
+    "buildings": {
+      "description": "Buildings, used by the `buildings` propagation model.",
+      "items": {
+        "$ref": "#/definitions/Building"
+      },
+      "type": "array"
+    },
     "cuas_job": {
       "anyOf": [
         {

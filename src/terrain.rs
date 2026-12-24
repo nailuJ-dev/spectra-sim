@@ -2,10 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::buildings::{building_excess_loss_db, material_range_issues};
 use crate::validity::ValidityIssue;
 use crate::{
-    enu_to_geo, itm_point_to_point, ItmLink, ItmPrediction, ItmStatistics, PropagationModel,
-    Result, Scenario, SimError, TerrainProfile, Vec3,
+    enu_to_geo, itm_point_to_point, ItmLink, ItmPolarization, ItmPrediction, ItmStatistics,
+    Polarization, PropagationModel, Result, Scenario, SimError, TerrainProfile, Vec3,
 };
 
 /// Largest accepted grid, 2000 by 2000 posts.
@@ -172,6 +173,28 @@ impl Scenario {
         to_enu_m: Vec3,
         frequency_hz: f64,
     ) -> Result<PropagationModel> {
+        if let PropagationModel::Buildings {
+            polarization,
+            reflections,
+        } = self.propagation
+        {
+            // Walls are vertical: a vertical field is perpendicular to the
+            // horizontal plane of incidence.
+            let polarization = match polarization {
+                ItmPolarization::Vertical => Polarization::Te,
+                ItmPolarization::Horizontal => Polarization::Tm,
+            };
+            return Ok(PropagationModel::FixedExcess {
+                excess_loss_db: building_excess_loss_db(
+                    &self.buildings,
+                    from_enu_m,
+                    to_enu_m,
+                    frequency_hz,
+                    polarization,
+                    reflections,
+                )?,
+            });
+        }
         Ok(match self.itm_link(from_enu_m, to_enu_m, frequency_hz)? {
             Some(prediction) => PropagationModel::FixedExcess {
                 excess_loss_db: prediction.basic_transmission_loss_db
@@ -212,6 +235,18 @@ impl Scenario {
         }
         let mut issues = Vec::new();
         for (from, to, frequency_hz) in links {
+            if matches!(self.propagation, PropagationModel::Buildings { .. }) {
+                let mut found = material_range_issues(&self.buildings, frequency_hz);
+                if let Err(error) = self.link_propagation(from, to, frequency_hz) {
+                    found.push(ValidityIssue::invalid("propagation", error.to_string()));
+                }
+                for issue in found {
+                    if !issues.contains(&issue) {
+                        issues.push(issue);
+                    }
+                }
+                continue;
+            }
             match self.itm_link(from, to, frequency_hz) {
                 Ok(Some(prediction)) => {
                     for warning in prediction.warnings {

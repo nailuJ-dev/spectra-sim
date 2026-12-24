@@ -149,9 +149,9 @@ pub fn propagation_channel(
             fading_db = linear_to_db(channel.magnitude_squared().max(1e-12));
             model_delta_db = -fading_db + rng.normal(0.0, shadowing_std_db)?;
         }
-        PropagationModel::Itm { .. } => {
+        PropagationModel::Itm { .. } | PropagationModel::Buildings { .. } => {
             return Err(SimError::InvalidArgument(
-                "the itm model needs terrain: resolve the link with Scenario::link_propagation"
+                "this model needs the scenario: resolve the link with Scenario::link_propagation"
                     .into(),
             ));
         }

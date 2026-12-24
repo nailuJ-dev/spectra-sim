@@ -20,6 +20,7 @@
 - `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
 - The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
 - Scenario files can select the Irregular Terrain Model (`"kind": "itm"`) over a `terrain` grid, and a 3GPP TR 38.901 RCS model per target (`sensing_model`).
+- `"kind": "buildings"` propagation with a `buildings` list: roof diffraction and single wall reflections; `cuas_uav_urban` example.
 - `"kind": "fixed_excess"` propagation, a one-way loss relative to free space.
 - `TerrainGrid`, `Scenario::itm_link` and `Scenario::link_propagation`, and the `cuas_uav_terrain` example.
 - `SensingTargetModel`: radar cross-section of the 3GPP TR 38.901 single scattering point targets (UAV, human, vehicle, AGV), monostatic and bistatic.
@@ -29,7 +30,7 @@
 
 ### Compatibility
 - SIGINT sample values, and therefore `output_sha256`, differ from 0.6.0. Replay manifests recorded with 0.6.0 will report an output mismatch. Existing scenario files and result field names are unchanged; the scenario schema gains optional fields.
-- Rust API: `Scenario` has a new `terrain` field, `Target` a new `sensing_model` field, and `PropagationModel` two new variants. Code that builds these structs or matches the enum exhaustively must be updated.
+- Rust API: `Scenario` has new `terrain` and `buildings` fields, `Target` a new `sensing_model` field, and `PropagationModel` three new variants. Code that builds these structs or matches the enum exhaustively must be updated.
 - `propagate_stack` returns different gains for stacks with two or more layers, or at oblique incidence.
 
 ## 0.6.0

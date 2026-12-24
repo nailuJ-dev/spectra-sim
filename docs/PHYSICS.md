@@ -81,3 +81,7 @@ The ISAC layer derives sensing observables from carrier frequency, occupied band
 The geodetic height of each end of a link is obtained from its ENU position through ECEF, so a distant point sits higher than its tangent-plane `z` by about `d^2 / 2R`. The antenna height above ground is that height minus the bilinearly interpolated terrain. The profile follows the straight East-North line with samples at most one grid spacing apart. The link loss relative to free space is `A = L_ITM - L_fs`; it replaces the propagation term, so the radar equation applies `2A`.
 
 With a sensing model, the truth uses `sigma_M sigma_D` for the monostatic direction and the simulated dwell multiplies it by one log-normal `sigma_S` draw.
+
+## Buildings
+
+The direct ray is attenuated by the Bullington loss of the roof edges it passes (ITU-R P.526 clause 4.5.1, flat ground, no effective Earth curvature). A wall contributes when both ends are on the same side, the image ray meets the wall below the roof and neither leg is obstructed. Its amplitude relative to the direct ray is `Gamma d / d_r` and its phase `-2 pi (d_r - d) / lambda`. A vertical antenna field is taken as TE to the vertical wall, a horizontal one as TM. Materials follow ITU-R P.2040: `eps' = a f^b`, `sigma = c f^d`, `f` in GHz.

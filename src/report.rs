@@ -271,6 +271,15 @@ impl Catalog {
                 ModelMaturity::ValidatedReference,
                 None,
             ),
+            PropagationModel::Buildings { .. } => self.model(
+                "buildings",
+                "ITU-R P.526 Bullington roof diffraction and single wall reflections (P.2040)",
+                ModelMaturity::ValidatedWithWarnings,
+                Some(ValidityIssue::warning(
+                    "propagation",
+                    "no ground reflection, no path around or through buildings",
+                )),
+            ),
             PropagationModel::FixedExcess { .. } => self.model(
                 "fixed_excess_loss",
                 "Loss relative to free space supplied by the user",
