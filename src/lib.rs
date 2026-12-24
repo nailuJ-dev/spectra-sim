@@ -9,6 +9,7 @@ pub mod export;
 pub mod formats;
 pub mod interfaces;
 pub mod isac;
+pub mod itm;
 pub mod layers;
 pub mod materials;
 pub mod math;
@@ -35,6 +36,7 @@ pub use error::{Result, SimError};
 pub use export::*;
 pub use interfaces::*;
 pub use isac::*;
+pub use itm::*;
 pub use layers::*;
 pub use materials::{
     propagation_constant, Complex64 as MaterialComplex64, MaterialProperties, PropagationConstant,
