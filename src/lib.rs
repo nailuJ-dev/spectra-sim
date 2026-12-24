@@ -24,6 +24,7 @@ pub mod rng;
 #[cfg(feature = "schema")]
 pub mod schema;
 pub mod scientific_validation;
+pub mod sensing_targets;
 pub mod simulator;
 pub mod space;
 pub mod validity;
@@ -53,6 +54,7 @@ pub use rng::*;
 pub use schema::{
     cuas_run_schema, pass_config_schema, pass_result_schema, scenario_schema, sigint_run_schema,
 };
+pub use sensing_targets::*;
 pub use simulator::*;
 pub use space::*;
 pub use validity::*;
