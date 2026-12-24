@@ -3,6 +3,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod artifact_io;
+pub mod buildings;
 pub mod error;
 pub mod execution;
 pub mod export;
@@ -33,6 +34,7 @@ pub mod viz;
 pub mod water;
 pub mod world;
 
+pub use buildings::{Building, BuildingMaterial};
 pub use error::{Result, SimError};
 pub use export::*;
 pub use interfaces::*;

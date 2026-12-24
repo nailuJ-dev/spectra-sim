@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AntennaPatternModel, ItmClimate, ItmPolarization, ItmVariabilityMode, Result,
-    SensingTargetModel, SimError, TerrainGrid, Vec3,
+    buildings::validate_buildings, AntennaPatternModel, Building, ItmClimate, ItmPolarization,
+    ItmVariabilityMode, Result, SensingTargetModel, SimError, TerrainGrid, Vec3,
 };
 
 const MAX_ENTITIES: usize = 4_096;
@@ -365,6 +365,13 @@ pub enum PropagationModel {
         location_percent: f64,
         situation_percent: f64,
     },
+    /// Free space with diffraction over the roofs of `Scenario::buildings` and
+    /// one reflection off their walls. See [`Scenario::link_propagation`].
+    Buildings {
+        /// Antenna polarization, used by the wall reflections.
+        polarization: ItmPolarization,
+        reflections: bool,
+    },
     /// One-way loss relative to free space that was obtained elsewhere
     /// (measurement, external tool). Negative values are a gain.
     FixedExcess {
@@ -596,6 +603,9 @@ pub struct Scenario {
     /// Ground heights, required by the `itm` propagation model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terrain: Option<TerrainGrid>,
+    /// Buildings, used by the `buildings` propagation model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buildings: Vec<Building>,
     pub emitters: Vec<Emitter>,
     pub receivers: Vec<Receiver>,
     pub targets: Vec<Target>,
@@ -622,6 +632,7 @@ impl Scenario {
             }
             None => {}
         }
+        validate_buildings(&self.buildings)?;
         if self.emitters.len() > MAX_ENTITIES
             || self.receivers.len() > MAX_ENTITIES
             || self.targets.len() > MAX_ENTITIES

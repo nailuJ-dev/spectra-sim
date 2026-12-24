@@ -186,6 +186,12 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <p><code>"propagation": {"kind": "itm", ...}</code> computes each link with the Irregular Terrain Model over <code>terrain</code>, a regular grid of ground heights in the East-North plane: <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>elevations_m</code> (row by row from the south, each row from the west), in the datum of <code>origin.altitude_m</code>. The excess loss <i>A</i> = <i>L</i><sub>ITM</sub> &minus; <i>L</i><sub>free space</sub> of the link is added once one way and twice for the radar.</p>
 <p>A target with <code>sensing_model</code> (<code>uav_small</code>, <code>uav_large</code>, <code>human</code>, <code>human_directional</code>, <code>vehicle</code>, <code>agv</code>) uses the 3GPP TR 38.901 RCS instead of <code>rcs_m2</code>. See the <code>cuas_uav_terrain</code> example.</p>
 
+<h3>Buildings</h3>
+<p><code>"propagation": {"kind": "buildings", "polarization": "vertical", "reflections": true}</code> uses <code>buildings</code>, a list of vertical prisms (<code>footprint_enu_m</code>, <code>height_m</code>, <code>material</code>: <code>concrete</code>, <code>brick</code>, <code>glass</code>, <code>wood</code>, <code>metal</code>) on flat ground at z = 0. Roof diffraction follows the Bullington construction of ITU-R P.526 with the knife-edge loss</p>
+<pre class="eq"><code>J(v) = 6.9 + 20 log10(sqrt((v − 0.1)² + 1) + v − 0.1) for v &gt; −0.78, else 0
+L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
+<p>Each visible wall adds one specular ray with the Fresnel coefficient of its ITU-R P.2040 material. There is no ground reflection, no path around or through a building, and no terrain. See the <code>cuas_uav_urban</code> example.</p>
+
 <h3>Waveforms</h3>
 <div class="table"><table>
 <thead><tr><th><code>kind</code></th><th>Parameters</th><th>Baseband signal</th></tr></thead>
@@ -238,6 +244,7 @@ iq = np.load("out/iq_capture.npy")</code></pre>
 h   = exp(−j 2π d / λ) + Γ (d / d_r) exp(−j 2π d_r / λ)
 model term [dB] = −10 log10(|h|²)</code></pre></li>
 <li><b><code>itm</code></b>: the Irregular Terrain Model over the scenario terrain, described below.</li>
+<li><b><code>buildings</code></b>: roof diffraction and single wall reflections around the scenario <code>buildings</code>, described under the scenario file.</li>
 <li><b><code>fixed_excess</code></b>: a given one-way loss <code>excess_loss_db</code> relative to free space.</li>
 <li><b><code>rician</code></b>: with K = 10<sup>k_factor_db/10</sup>, a line-of-sight term of power K/(K+1) plus complex Gaussian scatter of total power 1/(K+1), so the mean power is 1. A Gaussian shadowing term in dB with standard deviation <code>shadowing_std_db</code> is added to the loss.</li>
 </ul>
@@ -480,7 +487,7 @@ cargo test --all-targets --all-features</code></pre>
 <p>Each <code>sigint</code> and <code>cuas</code> run writes <code>validity_report.md</code>, listing the models the scenario exercises with their maturity, reference and caveats. The overall quality is the worst of <code>VALIDATED</code>, <code>VALIDATED_WITH_WARNINGS</code>, <code>EXTRAPOLATED</code>, <code>EXPERIMENTAL</code> and <code>INVALID</code>. Maturity describes documented assumptions, not a measurement campaign.</p>
 <p>Current limits:</p>
 <ul>
-<li>Terrain is used only by the <code>itm</code> model, whose validated paths are longer than 1 km. Other models assume flat ground. Buildings are not modelled.</li>
+<li>Terrain is used only by the <code>itm</code> model, whose validated paths are longer than 1 km. Other models assume flat ground. Buildings are used only by the <code>buildings</code> model.</li>
 <li>Multipath in a capture is static and flat across the band.</li>
 <li>The OFDM waveform has no data modulation and no cyclic prefix.</li>
 <li>The radar cross-section has no aspect or frequency dependence.</li>

@@ -63,3 +63,15 @@ analytical or synthetic checks.
 After 1.0.0, stop this initial development program. Subsequent work is
 maintenance and vulnerability remediation unless a maintainer separately
 approves a new product scope.
+
+## Order of the next releases
+
+Target users: drone detection, radio data for machine learning, radio coverage.
+
+| Release | Content |
+|---|---|
+| 0.7.0 | 3GPP targets, ITM terrain and buildings in scenario calculations |
+| 0.8.0 | Common base: scenes with several objects over time, published releases, PyPI, Docker |
+| 0.9.0 | Coverage maps and annotated ground truth (SigMF, OFDM with QAM and cyclic prefix) |
+| 0.10.0 | Drone detection: CFAR, Pd/Pfa, site survey, sensor data sheets |
+| 1.0.0 | SAPIENT output and frozen interfaces; calibration on measurements as soon as some exist |

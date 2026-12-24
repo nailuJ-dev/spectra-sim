@@ -86,6 +86,12 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 * `"sensing_model"` on a target is `uav_small`, `uav_large`, `human`, `human_directional`, `vehicle` or `agv`. The radar truth uses the mean RCS for the sensor direction, and the simulated dwell draws the standard's log-normal fluctuation instead of Swerling I. `rcs_m2` must still be present and is ignored.
 * `"kind": "fixed_excess"` with `excess_loss_db` applies a one-way loss relative to free space that you measured or computed elsewhere.
 
+#### Buildings
+
+`"propagation": {"kind": "buildings", "polarization": "vertical", "reflections": true}` uses the `buildings` list of the scenario: vertical prisms with `footprint_enu_m`, `height_m` and `material` (`concrete`, `brick`, `glass`, `wood`, `metal`). Each link gets diffraction over the roofs (Bullington construction of ITU-R P.526) and one reflection off each visible wall (ITU-R P.2040 materials), summed with their phases. `spectra-sim examples show cuas_uav_urban` prints a complete scenario.
+
+Limits: flat ground at z = 0, the `terrain` grid is not used, no ground reflection, no path around or through a building, and no second order reflection. Antenna patterns use the direct direction only.
+
 ITM is not intended for paths shorter than 1 km or for very close horizons. The validity report repeats its warnings, so read it before using a result.
 
 ### Sensing target RCS (3GPP TR 38.901)
@@ -157,7 +163,7 @@ Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kv
 
 ## What's new in 0.7.0
 
-Scenario files can now select the Irregular Terrain Model over a terrain grid and the 3GPP TR 38.901 target RCS models. See [Terrain and sensing targets in scenarios](#terrain-and-sensing-targets-in-scenarios). Not yet released.
+Scenario files can now select the Irregular Terrain Model over a terrain grid the 3GPP TR 38.901 target RCS models, and buildings. See [Terrain and sensing targets in scenarios](#terrain-and-sensing-targets-in-scenarios). Not yet released.
 
 ## What's new in 0.6.0
 
