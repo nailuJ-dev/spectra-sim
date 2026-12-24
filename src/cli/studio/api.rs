@@ -6,6 +6,7 @@ use spectra_sim::report::scenario_validity_ledger;
 use spectra_sim::viz::{
     constellation_svg, reassigned_spectrogram_svg, spectrogram_svg, spectrum_svg,
 };
+use spectra_sim::TerrainGrid;
 use spectra_sim::{
     buildings_from_geojson, run_coverage, run_cuas, run_scene, run_sigint, BuildingMaterial,
     Result, Scenario, SimError,
@@ -26,6 +27,7 @@ const MAX_STUDIO_POINTS: usize = 40_000;
 const INDEX_HTML: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
 const MAP_JS: &str = include_str!("ui/map.js");
+const OBSTACLES_JS: &str = include_str!("ui/obstacles.js");
 // MapLibre GL JS, see `ui/vendor/README.txt`.
 const MAPLIBRE_JS: &str = include_str!("ui/vendor/maplibre-gl-csp.js");
 const MAPLIBRE_WORKER_JS: &str = include_str!("ui/vendor/maplibre-gl-csp-worker.js");
@@ -106,6 +108,7 @@ pub fn handle(request: &Request, port: u16) -> Response {
             asset("text/javascript; charset=utf-8", MAPLIBRE_WORKER_JS)
         }
         ("GET", "/maplibre-gl.css") => asset("text/css; charset=utf-8", MAPLIBRE_CSS),
+        ("GET", "/obstacles.js") => asset("text/javascript; charset=utf-8", OBSTACLES_JS),
         ("GET", "/style.css") => asset("text/css; charset=utf-8", STYLE_CSS),
         ("GET", "/api/examples") => {
             // `randomization` configures `randomize`; it is not a scenario.
@@ -143,10 +146,13 @@ fn import_buildings(body: &[u8]) -> Result<Value> {
     struct Request {
         scenario: Scenario,
         geojson: String,
+        /// Ground heights under the scenario, when the relief is wanted too.
+        terrain: Option<TerrainGrid>,
     }
     let Request {
         mut scenario,
         geojson,
+        terrain,
     } = serde_json::from_slice(body)?;
     let imported = buildings_from_geojson(
         &scenario.origin,
@@ -156,6 +162,9 @@ fn import_buildings(body: &[u8]) -> Result<Value> {
     )?;
     let count = imported.buildings.len();
     scenario.buildings = imported.buildings;
+    if let Some(terrain) = terrain {
+        scenario.drape_on_terrain(terrain)?;
+    }
     let counted = scenario.use_obstacles();
     scenario.validate()?;
     Ok(json!({

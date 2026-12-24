@@ -184,6 +184,15 @@ fn roof_edges(buildings: &[Building], from: Vec3, to: Vec3) -> (Vec<(f64, f64)>,
     let length = (q[0] - p[0]).hypot(q[1] - p[1]);
     let mut edges = Vec::new();
     for building in buildings {
+        // A footprint wholly to one side of the segment's box cannot meet it.
+        let apart = |axis: usize| {
+            let corners = building.footprint_enu_m.iter().map(|c| c[axis]);
+            let (low, high) = (p[axis].min(q[axis]), p[axis].max(q[axis]));
+            corners.clone().all(|v| v < low - 1.0e-6) || corners.clone().all(|v| v > high + 1.0e-6)
+        };
+        if apart(0) || apart(1) {
+            continue;
+        }
         for (a, b) in building.walls() {
             if let Some((t, u)) = crossing(p, q, a, b) {
                 if t > EDGE && t < 1.0 - EDGE && (0.0..1.0).contains(&u) {

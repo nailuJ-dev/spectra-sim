@@ -214,7 +214,9 @@ function clearCoverage() {
 // What stands between the two ends of a link in this computation.
 function obstacleNote(used) {
   const buildings = used.buildings?.length ?? 0;
-  const counted = `${buildings} scenario building${buildings === 1 ? "" : "s"}`;
+  const flat = (used.buildings ?? []).filter((b) => b.height_m === 5).length;
+  const counted = `${buildings} scenario building${buildings === 1 ? "" : "s"}` +
+    (flat ? ` (${flat} at 5 m, the map default for an unknown height)` : "");
   switch (used.propagation?.kind) {
     case "buildings":
       return `Obstacles: ${counted}${used.terrain ? " and terrain" : ", flat ground"}.`;
@@ -474,16 +476,87 @@ for (const button of document.querySelectorAll(".views [data-view]")) {
     map?.set3d(button.dataset.view === "3d");
   });
 }
+// Area of the scenario to take obstacles from: its objects and coverage grid,
+// plus a margin, as East-North limits in metres.
+const AREA_MARGIN_M = 50;
+const TERRAIN_SPACING_M = 15;
+const MAX_AREA_SIDE_M = 4000;
+
+function obstacleArea(used) {
+  const points = GROUPS.flatMap((g) => used[g.key] ?? []).map((o) => o.state.position_enu_m)
+    .map((p) => [p.x, p.y]);
+  for (const t of used.scene?.trajectories ?? []) {
+    for (const w of t.waypoints) points.push([w.position_enu_m.x, w.position_enu_m.y]);
+  }
+  const map = used.coverage;
+  if (map) {
+    points.push([map.west_m, map.south_m],
+                [map.west_m + map.spacing_m * (map.columns - 1),
+                 map.south_m + map.spacing_m * (map.rows - 1)]);
+  }
+  points.push([0, 0]);
+  const east = points.map((p) => p[0]);
+  const north = points.map((p) => p[1]);
+  const box = [Math.min(...east) - AREA_MARGIN_M, Math.min(...north) - AREA_MARGIN_M,
+               Math.max(...east) + AREA_MARGIN_M, Math.max(...north) + AREA_MARGIN_M];
+  if (box[2] - box[0] > MAX_AREA_SIDE_M || box[3] - box[1] > MAX_AREA_SIDE_M) {
+    throw new Error(`the scenario spreads over more than ${MAX_AREA_SIDE_M / 1000} km`);
+  }
+  return box;
+}
+
+async function addObstacles(used, geojson, terrain) {
+  const result = await api("/api/buildings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scenario: used, geojson, terrain }),
+  });
+  load(JSON.stringify(result.scenario));
+  return result;
+}
+
+$("map-obstacles").addEventListener("click", async () => {
+  const button = $("map-obstacles");
+  button.disabled = true;
+  setStatus("Reading the buildings and relief of the map\u2026");
+  try {
+    const used = JSON.parse($("json").value);
+    const [west, south, east, north] = obstacleArea(used);
+    const lonLat = (e, n) => StudioMap.toLonLat(e, n, used.origin);
+    const found = await MapObstacles.buildings([...lonLat(west, south), ...lonLat(east, north)]);
+    if (!found.collection.features.length) throw new Error("the map has no building here");
+    // A grid one post wider than the area, over every building corner too.
+    const corners = found.collection.features.flatMap((f) => f.geometry.coordinates[0])
+      .map(([lon, lat]) => StudioMap.toLocal(lon, lat, used.origin));
+    const low = (i, v) => corners.reduce((a, c) => Math.min(a, c[i]), v) - TERRAIN_SPACING_M;
+    const high = (i, v) => corners.reduce((a, c) => Math.max(a, c[i]), v) + TERRAIN_SPACING_M;
+    const grid = { west_m: low(0, west), south_m: low(1, south), spacing_m: TERRAIN_SPACING_M };
+    grid.columns = Math.ceil((high(0, east) - grid.west_m) / TERRAIN_SPACING_M) + 1;
+    grid.rows = Math.ceil((high(1, north) - grid.south_m) / TERRAIN_SPACING_M) + 1;
+    const posts = [];
+    for (let row = 0; row < grid.rows; row++) {
+      for (let column = 0; column < grid.columns; column++) {
+        posts.push(lonLat(grid.west_m + column * TERRAIN_SPACING_M,
+                          grid.south_m + row * TERRAIN_SPACING_M));
+      }
+    }
+    grid.elevations_m = (await MapObstacles.heights(posts)).map((h) => Math.round(h * 10) / 10);
+    const result = await addObstacles(used, JSON.stringify(found.collection), grid);
+    setStatus(`${result.buildings} buildings and the relief of the map added. ` +
+      `${found.defaults} buildings have the 5 m default (height unknown); others come from ` +
+      "OpenStreetMap height or storey count" +
+      (result.counted ? "" : ". The propagation model of this scenario ignores them"));
+  } catch (error) {
+    setStatus(`Map obstacles: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 $("buildings").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   try {
-    const result = await api("/api/buildings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario: JSON.parse($("json").value), geojson: await file.text() }),
-    });
-    load(JSON.stringify(result.scenario));
+    const result = await addObstacles(JSON.parse($("json").value), await file.text());
     setStatus(`${result.buildings} buildings from ${file.name} added to the scenario` +
       (result.default_heights ? `, ${result.default_heights} with a 6 m default height` : "") +
       (result.counted ? "" : ". Its propagation model ignores them"));

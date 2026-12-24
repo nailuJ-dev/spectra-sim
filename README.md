@@ -174,6 +174,7 @@ spectra-sim coverage site.json --out out/site
 * `import-terrain` reads an ESRI ASCII grid in longitude and latitude, such as an SRTM or Copernicus tile converted with `gdal_translate -of AAIGrid`, and resamples the area of the scenario. `origin.altitude_m` must use the same vertical datum as the file.
 * A scenario in free space or two-ray propagation switches to the `buildings` model, which covers both. `itm` uses the terrain only.
 * Spectra Studio adds a loaded GeoJSON file to the scenario, and the map legend says which obstacles the coverage accounts for.
+* **Use map obstacles** in Spectra Studio does it in one click with the buildings and relief of the online background, around the objects and the coverage grid (at most 4 km). Positions keep their height above the ground, and `origin.altitude_m` becomes the ground height at the origin. Read the heights with care: the map gives 5 m to a building whose height OpenStreetMap does not have, and 3.66 m per storey when only the storey count is known. The relief comes from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) and may include roofs and tree canopy. The buildings are OpenStreetMap data (ODbL): credit OpenStreetMap, and check the licence before distributing a scenario that holds them.
 * The sample files are synthetic.
 
 ### Recorded ADS-B and Remote ID tracks

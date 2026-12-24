@@ -2,7 +2,7 @@
 
 use spectra_sim::{
     buildings_from_geojson, enu_to_geo, run_coverage, terrain_from_ascii_grid, BuildingMaterial,
-    PropagationModel, Scenario, Vec3,
+    PropagationModel, Scenario, TerrainGrid, Vec3,
 };
 
 const GEOJSON: &str = include_str!("../examples/obstacles/buildings_synthetic.geojson");
@@ -112,4 +112,27 @@ fn the_terrain_example_runs() {
     let scenario: Scenario =
         serde_json::from_str(include_str!("../examples/scenarios/coverage_terrain.json")).unwrap();
     assert!(run_coverage(&scenario).is_ok());
+}
+
+#[test]
+fn draping_keeps_heights_above_the_ground() {
+    let flat = scenario();
+    let mut draped = flat.clone();
+    // Ground rising 1 m every 10 m East, 100 m high at the origin.
+    let grid = TerrainGrid {
+        west_m: -300.0,
+        south_m: -300.0,
+        spacing_m: 600.0,
+        columns: 2,
+        rows: 2,
+        elevations_m: vec![70.0, 130.0, 70.0, 130.0],
+    };
+    draped.drape_on_terrain(grid).unwrap();
+    assert_eq!(draped.origin.altitude_m, 100.0);
+    for (before, after) in flat.emitters.iter().zip(&draped.emitters) {
+        let p = after.state.position_enu_m;
+        let ground = 100.0 + p.x / 10.0;
+        let altitude = enu_to_geo(&draped.origin, p).unwrap().altitude_m;
+        assert!((altitude - ground - before.state.position_enu_m.z).abs() < 1e-3);
+    }
 }

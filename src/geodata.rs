@@ -255,6 +255,44 @@ pub fn terrain_from_ascii_grid(
 }
 
 impl Scenario {
+    /// Puts a scenario written for flat ground onto `terrain`: every position
+    /// keeps its height above the ground, and `origin.altitude_m` becomes the
+    /// ground height at the origin. A scenario that already has terrain only
+    /// gets the new grid.
+    pub fn drape_on_terrain(&mut self, terrain: TerrainGrid) -> Result<()> {
+        terrain.validate()?;
+        if self.terrain.is_none() {
+            let origin_ground_m = terrain.elevation_m(0.0, 0.0)?;
+            let mut origin = self.origin.clone();
+            origin.altitude_m = origin_ground_m;
+            let lift = |position: &mut Vec3| -> Result<()> {
+                let altitude_m = terrain.elevation_m(position.x, position.y)? + position.z;
+                // The East-North plane leaves the curved Earth, so correct z
+                // by the height error it gives.
+                position.z = altitude_m - origin.altitude_m;
+                position.z += altitude_m - enu_to_geo(&origin, *position)?.altitude_m;
+                Ok(())
+            };
+            for emitter in &mut self.emitters {
+                lift(&mut emitter.state.position_enu_m)?;
+            }
+            for receiver in &mut self.receivers {
+                lift(&mut receiver.state.position_enu_m)?;
+            }
+            for target in &mut self.targets {
+                lift(&mut target.state.position_enu_m)?;
+            }
+            if let Some(scene) = &mut self.scene {
+                for waypoint in scene.trajectories.iter_mut().flat_map(|t| &mut t.waypoints) {
+                    lift(&mut waypoint.position_enu_m)?;
+                }
+            }
+            self.origin = origin;
+        }
+        self.terrain = Some(terrain);
+        Ok(())
+    }
+
     /// Makes imported obstacles count: a scenario in free space or two-ray
     /// propagation switches to the `buildings` model, which covers buildings
     /// and terrain. Returns whether the propagation model accounts for them.
