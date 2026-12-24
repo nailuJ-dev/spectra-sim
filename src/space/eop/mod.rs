@@ -105,11 +105,15 @@ impl EopTable {
         let b = self.samples[upper.min(self.samples.len() - 1)];
         let a = self.samples[upper.saturating_sub(1)];
         let t = (mjd_utc - a.mjd_utc) / (b.mjd_utc - a.mjd_utc);
+        // UT1-UTC steps by one second at a leap second while UT1-TAI stays
+        // continuous, so remove the step before interpolating. Daily values
+        // otherwise change by a few milliseconds only.
+        let leap_step_s = (b.ut1_minus_utc_s - a.ut1_minus_utc_s).round();
         Ok(EopSample {
             mjd_utc,
             polar_motion_x_rad: lerp(a.polar_motion_x_rad, b.polar_motion_x_rad, t),
             polar_motion_y_rad: lerp(a.polar_motion_y_rad, b.polar_motion_y_rad, t),
-            ut1_minus_utc_s: lerp(a.ut1_minus_utc_s, b.ut1_minus_utc_s, t),
+            ut1_minus_utc_s: lerp(a.ut1_minus_utc_s, b.ut1_minus_utc_s - leap_step_s, t),
             lod_s: lerp(a.lod_s, b.lod_s, t),
             dx_rad: lerp(a.dx_rad, b.dx_rad, t),
             dy_rad: lerp(a.dy_rad, b.dy_rad, t),
@@ -160,22 +164,49 @@ impl EopTable {
     /// rows are skipped rather than zero-filled; present-but-invalid numeric
     /// fields remain hard errors.
     pub fn from_finals2000a(input: &str) -> Result<Self> {
+        Self::finals2000a(input, false)
+    }
+
+    /// Like [`EopTable::from_finals2000a`], but also keeps the prediction rows,
+    /// for passes beyond the observed data.
+    ///
+    /// Prediction rows leave LOD blank: it is derived from the UT1-UTC rate of
+    /// the neighbouring rows. Far predictions also leave `dX`/`dY` blank: they
+    /// are then taken as zero (below 1 mas, about 3 cm on the ground). Rows
+    /// without polar motion or UT1-UTC are still skipped. The source label
+    /// records that predictions were used.
+    pub fn from_finals2000a_with_predictions(input: &str) -> Result<Self> {
+        Self::finals2000a(input, true)
+    }
+
+    fn finals2000a(input: &str, predictions: bool) -> Result<Self> {
         let mut samples = Vec::new();
+        let mut derived_lod_mjd = Vec::new();
         let mut skipped = 0usize;
         for line in input.lines() {
             if line.len() < 68 {
                 continue;
             }
-            let fields = [
-                parse_slice_optional(line, 7, 15)?,
-                parse_slice_optional(line, 18, 27)?,
-                parse_slice_optional(line, 37, 46)?,
-                parse_slice_optional(line, 58, 68)?,
-                parse_slice_optional(line, 79, 86)?,
-                parse_slice_optional(line, 97, 106)?,
-                parse_slice_optional(line, 116, 125)?,
-            ];
-            let Some([mjd, x, y, dut1, lod_ms, dx_mas, dy_mas]) = all_present(fields) else {
+            let mjd = parse_slice_optional(line, 7, 15)?;
+            let x = parse_slice_optional(line, 18, 27)?;
+            let y = parse_slice_optional(line, 37, 46)?;
+            let dut1 = parse_slice_optional(line, 58, 68)?;
+            let mut lod_ms = parse_slice_optional(line, 79, 86)?;
+            let mut dx_mas = parse_slice_optional(line, 97, 106)?;
+            let mut dy_mas = parse_slice_optional(line, 116, 125)?;
+            let (Some(mjd), Some(x), Some(y), Some(dut1)) = (mjd, x, y, dut1) else {
+                skipped += 1;
+                continue;
+            };
+            if predictions {
+                if lod_ms.is_none() {
+                    derived_lod_mjd.push(mjd);
+                    lod_ms = Some(0.0);
+                }
+                dx_mas = dx_mas.or(Some(0.0));
+                dy_mas = dy_mas.or(Some(0.0));
+            }
+            let (Some(lod_ms), Some(dx_mas), Some(dy_mas)) = (lod_ms, dx_mas, dy_mas) else {
                 skipped += 1;
                 continue;
             };
@@ -194,20 +225,26 @@ impl EopTable {
                 "finals2000A contains fewer than two complete rows ({skipped} incomplete rows skipped)"
             )));
         }
-        Self::new(samples, "IERS/USNO finals2000A")
+        let label = if derived_lod_mjd.is_empty() {
+            "IERS/USNO finals2000A"
+        } else {
+            "IERS/USNO finals2000A with predictions"
+        };
+        let mut table = Self::new(samples, label)?;
+        let last = table.samples.len() - 1;
+        for mjd in derived_lod_mjd {
+            let index = table.samples.partition_point(|s| s.mjd_utc < mjd);
+            let a = table.samples[index.saturating_sub(1)];
+            let b = table.samples[(index + 1).min(last)];
+            let change_s = b.ut1_minus_utc_s - a.ut1_minus_utc_s;
+            table.samples[index].lod_s = -(change_s - change_s.round()) / (b.mjd_utc - a.mjd_utc);
+        }
+        Ok(table)
     }
 }
 
 pub fn epoch_from_mjd_utc(mjd: f64) -> Result<AbsoluteEpoch> {
     AbsoluteEpoch::new(2_400_000.5, mjd, TimeScale::Utc)
-}
-
-fn all_present(fields: [Option<f64>; 7]) -> Option<[f64; 7]> {
-    let mut output = [0.0_f64; 7];
-    for (slot, field) in output.iter_mut().zip(fields) {
-        *slot = field?;
-    }
-    Some(output)
 }
 
 fn parse_slice_optional(line: &str, start: usize, end: usize) -> Result<Option<f64>> {

@@ -153,6 +153,13 @@ pub fn simulate_iq(
     let noise_component_std = noise_rms / 2.0_f64.sqrt();
     let oscillator_offset = emitter.center_frequency_hz * receiver.oscillator_ppm * 1e-6;
     let frequency_offset = budget.doppler_hz + oscillator_offset;
+    let highest_hz = highest_frequency_hz(&emitter.waveform, frequency_offset);
+    if highest_hz > receiver.sample_rate_hz / 2.0 {
+        return Err(SimError::InvalidArgument(format!(
+            "signal frequency {highest_hz} Hz exceeds the Nyquist limit of a {} Hz sample rate",
+            receiver.sample_rate_hz
+        )));
+    }
     let gain_ratio = 10.0_f64.powf(receiver.iq_gain_imbalance_db / 20.0);
     let gain_root = gain_ratio.sqrt();
     let (half_sin, half_cos) = (0.5 * receiver.iq_phase_imbalance_deg.to_radians()).sin_cos();
@@ -218,6 +225,20 @@ pub fn simulate_iq(
             seed,
         },
     })
+}
+
+/// Largest absolute baseband frequency of the carrier or of any subcarrier,
+/// after the Doppler and oscillator shift. Pulse edges are not counted.
+fn highest_frequency_hz(waveform: &Waveform, shift_hz: f64) -> f64 {
+    match waveform {
+        Waveform::ContinuousTone { offset_hz } | Waveform::PulseTrain { offset_hz, .. } => {
+            (offset_hz + shift_hz).abs()
+        }
+        Waveform::Ofdm {
+            subcarriers,
+            subcarrier_spacing_hz,
+        } => (*subcarriers as f64 - 1.0) / 2.0 * subcarrier_spacing_hz + shift_hz.abs(),
+    }
 }
 
 fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) -> Result<Complex64> {

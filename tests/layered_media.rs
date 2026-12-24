@@ -174,3 +174,50 @@ fn a_very_thick_lossy_slab_stays_finite() {
     assert!(out.complex_gain.abs() < 1e-100);
     assert!(out.attenuation_db.is_finite());
 }
+
+#[test]
+fn conductivity_enters_the_refraction_angle() {
+    // Seawater at 1 MHz, 80 deg from air: the wave refracts close to the normal.
+    let mut sea = dielectric(80.0);
+    sea.conductivity_s_per_m = 4.0;
+    let theta = 80.0_f64.to_radians();
+    let out = fresnel_coefficients(1.0e6, &dielectric(1.0), &sea, theta, Polarization::Te).unwrap();
+    let loss = 4.0 / (std::f64::consts::TAU * 1.0e6 * 8.854_187_812_8e-12);
+    let index = Complex64::new(80.0, -loss).sqrt();
+    let sin_t = Complex64::new(theta.sin(), 0.0) / index;
+    assert!((out.transmitted_angle_rad.re.to_degrees() - 0.149).abs() < 0.001);
+    assert!((out.transmitted_angle_rad.re - sin_t.re.asin()).abs() < 1e-6);
+}
+
+#[test]
+fn total_internal_reflection_phase_follows_the_decaying_wave() {
+    let (glass, air) = (dielectric(4.0), dielectric(1.0));
+    let theta = 45.0_f64.to_radians();
+    let root = (theta.sin().powi(2) - 0.25).sqrt();
+    // exp(+j omega t): the phases are positive for TE.
+    for (polarization, expected) in [
+        (Polarization::Te, 2.0 * (root / theta.cos()).atan()),
+        (Polarization::Tm, -2.0 * (0.25 * theta.cos() / root).atan()),
+    ] {
+        let out = fresnel_coefficients(1.0e9, &glass, &air, theta, polarization).unwrap();
+        assert!((out.reflection.abs() - 1.0).abs() < 1e-12);
+        assert!(
+            (out.reflection.arg() - expected).abs() < 1e-9,
+            "{polarization:?}: {} expected {expected}",
+            out.reflection.arg()
+        );
+    }
+}
+
+#[test]
+fn single_interface_matches_the_stack_for_a_conductor() {
+    let mut soil = dielectric(15.0);
+    soil.conductivity_s_per_m = 0.1;
+    let air = dielectric(1.0);
+    let s = stack(&[(None, air.clone()), (None, soil.clone())]);
+    for polarization in [Polarization::Te, Polarization::Tm] {
+        let out = propagate_stack(&s, 1.0e8, 1.0, polarization).unwrap();
+        let fresnel = fresnel_coefficients(1.0e8, &air, &soil, 1.0, polarization).unwrap();
+        assert!((out.complex_gain - fresnel.transmission).abs() < 1e-12);
+    }
+}
