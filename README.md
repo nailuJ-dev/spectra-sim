@@ -152,6 +152,21 @@ spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json,
 * `truth.json` gives the body Doppler, the largest blade or wing tip shift and the flash or wing beat rate. A configuration that would alias is rejected.
 * Not modelled: blade shape and pitch, hub and arm echoes, occlusion, multipath. No classifier is included.
 
+### Recorded ADS-B and Remote ID tracks
+
+`import-tracks` turns decoded positions into scene targets, so a scenario's sensors observe real flights.
+
+```bash
+spectra-sim examples show scene_two_drones > base.json
+spectra-sim import-tracks examples/tracks/remote_id_synthetic.csv --scenario base.json --source remote-id --out tracks.json
+spectra-sim scene tracks.json --out out/tracks
+```
+
+* The CSV needs a header with `time` (Unix seconds), `icao24` or `uas_id`, `lat`, `lon` (degrees) and `geoaltitude` or `altitude_m` (metres above the WGS 84 ellipsoid). OpenSky state vectors have these columns. Barometric altitude is not accepted.
+* Each identifier becomes a target copied from `--template` (or the first target), with its cooperative identity set; the targets of the base scenario are replaced. The scene duration becomes the span of the data.
+* Rows without a time, identifier or position, or repeating a time, are skipped and counted.
+* Raw Mode S or Remote ID frames are not decoded. The sample file is synthetic.
+
 ### Terrain and sensing targets in scenarios
 
 `spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.
