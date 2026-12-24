@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use spectra_sim::{run_cuas, run_sigint, DomainRandomization, Result, RunKind, Scenario, SimError};
+use spectra_sim::{
+    run_cuas, run_scene, run_sigint, DomainRandomization, Result, RunKind, Scenario, SimError,
+};
 
 use super::io::{
     ensure_dir, io_with_path, load_scenario, read_json, write_cuas_outputs, write_json,
-    write_sigint_outputs,
+    write_scene_outputs, write_sigint_outputs,
 };
 use super::KindArg;
 
@@ -131,6 +133,11 @@ fn run_seed(
         RunKind::Cuas => {
             let run = run_cuas(&scenario)?;
             write_cuas_outputs(&dir, &run)?;
+            run.manifest.output_sha256
+        }
+        RunKind::Scene => {
+            let run = run_scene(&scenario)?;
+            write_scene_outputs(&dir, &run)?;
             run.manifest.output_sha256
         }
         // `RunKind` is non-exhaustive: refuse kinds this binary does not know.

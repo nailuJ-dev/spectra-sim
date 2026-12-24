@@ -181,6 +181,36 @@ function showResults(result) {
       out.append(...properties("ISAC waveform (noise-free)", isac));
     }
   }
+  if (result.scene) showScene(out, result.scene);
+}
+
+function showScene(out, scene) {
+  out.append(element("h2", "Scene"));
+  const label = element("label");
+  const time = element("span");
+  const slider = element("input");
+  slider.type = "range";
+  slider.min = 0;
+  slider.max = scene.steps.length - 1;
+  slider.value = 0;
+  label.append(time, slider);
+  const view = element("div");
+  const render = () => {
+    const step = scene.steps[Number(slider.value)];
+    time.textContent = `Time ${format(step.t_s)} s `;
+    view.replaceChildren(
+      element("h2", "Links"),
+      table(["Emitter", "Receiver", "Distance (m)", "Power (dBm)", "SNR (dB)", "SINR (dB)", "Doppler (Hz)"],
+        step.links.map((l) => [l.emitter_id, l.receiver_id, l.distance_m,
+          l.received_power_dbm, l.snr_db, l.sinr_db, l.doppler_hz])),
+      element("h2", "Radar measurements"),
+      table(["Sensor", "Target", "Range (m)", "Azimuth (deg)", "Radial velocity (m/s)", "SNR (dB)"],
+        step.detections.map((d) => [d.sensor_id, d.target_id, d.measured.range_m,
+          d.measured.azimuth_deg, d.measured.radial_velocity_mps, d.measured.snr_db])));
+  };
+  slider.addEventListener("input", render);
+  render();
+  out.append(label, view, element("p", "Scene SHA-256"), element("code", scene.output_sha256));
 }
 
 function showValidity(validity) {

@@ -81,7 +81,7 @@
 <h1>spectra-sim documentation</h1>
 <p class="lead">A deterministic, physics-based simulator for RF sensing: I/Q captures, monostatic radar and ISAC measurements, propagation through water and layered media, and satellite pass prediction.</p>
 <p>The simulation core is written in Rust. It is driven from a command line, from Python bindings or as a Rust library. The same input and seed produce the same output on the same build.</p>
-<p>This page describes the <code>main</code> branch: version 0.7.0, not yet released, with the changes listed under "0.7.0" in the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a>.</p>
+<p>This page describes the <code>main</code> branch: version 0.8.0, not yet released, with the changes listed under "0.8.0" in the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a>.</p>
 <p class="note">All data produced by spectra-sim is synthetic. No model has been calibrated against field measurements, so results do not establish real-world detection or classification performance.</p>
 </section>
 
@@ -127,15 +127,16 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tbody>
 <tr><td><code>sigint &lt;scenario&gt;</code></td><td>Generate an I/Q capture, truth and manifest</td><td><code>--out</code> (<code>artifacts/sigint</code>), <code>--also npy,sigmf</code></td></tr>
 <tr><td><code>cuas &lt;scenario&gt;</code></td><td>Radar and ISAC measurement of one target</td><td><code>--out</code> (<code>artifacts/cuas</code>)</td></tr>
+<tr><td><code>scene &lt;scenario&gt;</code></td><td>Links and radar measurements of moving objects at every time step</td><td><code>--out</code> (<code>artifacts/scene</code>)</td></tr>
 <tr><td><code>validate &lt;scenario&gt;</code></td><td>Check a scenario without simulating</td><td><code>--json</code></td></tr>
 <tr><td><code>randomize &lt;scenario&gt; &lt;config&gt;</code></td><td>Write a randomized copy of a scenario</td><td><code>--seed</code> (scenario seed), <code>--out</code> (<code>artifacts/randomized_scenario.json</code>)</td></tr>
-<tr><td><code>sweep &lt;scenario&gt;</code></td><td>Monte Carlo batch over seeds</td><td><code>--kind sigint|cuas</code>, <code>--seeds A..B</code>, <code>--randomization</code>, <code>--jobs</code>, <code>--out</code> (<code>artifacts/sweep</code>), <code>--force</code></td></tr>
-<tr><td><code>replay &lt;scenario&gt; &lt;manifest&gt;</code></td><td>Re-run and compare with a manifest</td><td><code>--kind sigint|cuas</code></td></tr>
+<tr><td><code>sweep &lt;scenario&gt;</code></td><td>Monte Carlo batch over seeds</td><td><code>--kind sigint|cuas|scene</code>, <code>--seeds A..B</code>, <code>--randomization</code>, <code>--jobs</code>, <code>--out</code> (<code>artifacts/sweep</code>), <code>--force</code></td></tr>
+<tr><td><code>replay &lt;scenario&gt; &lt;manifest&gt;</code></td><td>Re-run and compare with a manifest</td><td><code>--kind sigint|cuas|scene</code></td></tr>
 <tr><td><code>plot &lt;capture&gt;</code></td><td>Constellation, spectrum and spectrogram SVG</td><td><code>--out</code> (<code>artifacts/plots</code>), <code>--fft</code> (256, a power of two)</td></tr>
 <tr><td><code>space-pass &lt;config&gt;</code></td><td>Satellite pass prediction</td><td><code>--out</code> (<code>artifacts/space-pass</code>), <code>--eop-predictions</code></td></tr>
 <tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
-<tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
+<tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
 </table></div>
 <p><code>studio</code> serves <code>http://127.0.0.1:8787</code> on the loopback interface only. Its map (MapLibre GL JS, WebGL 2) has a plan and a 3D view. With <b>Online background</b> ticked, the browser loads streets and buildings from OpenFreeMap and relief from Terrain Tiles, so those services see the area viewed; untick it for sensitive locations or offline use. The background, relief and buildings are for orientation and do not change the results. Studio runs are limited to 1,048,576 samples.</p>
@@ -194,6 +195,12 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <p>Each visible wall adds one specular ray with the Fresnel coefficient of its ITU-R P.2040 material. There is no ground reflection, no path around or through a building, and no terrain. See the <code>cuas_uav_urban</code> example.</p>
 
+<h3>Scenes over time</h3>
+<p><code>scene</code> samples the scenario every <code>step_s</code> from 0 to <code>duration_s</code> (at most 10,000 steps and 200,000 links and measurements). <code>trajectories</code> give waypoints for an emitter, receiver or target, joined by straight segments at constant speed; a moving object heads along its track. Objects without a trajectory keep their initial velocity. <code>radar</code> lists the receivers that measure every target as monostatic radars.</p>
+<p>For emitter <i>i</i> at a receiver, with <i>N</i> the thermal noise in the occupied bandwidth <i>B<sub>i</sub></i> and <i>b<sub>k</sub></i> the share of the band of emitter <i>k</i> inside <i>B<sub>i</sub></i> (flat spectrum):</p>
+<pre class="eq"><code>SINR_i = P_i / (N + sum over k != i of b_k P_k)      (powers in mW)</code></pre>
+<p>Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step. No detection threshold is applied. See the <code>scene_two_drones</code> example.</p>
+
 <h3>Waveforms</h3>
 <div class="table"><table>
 <thead><tr><th><code>kind</code></th><th>Parameters</th><th>Baseband signal</th></tr></thead>
@@ -218,6 +225,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tbody>
 <tr><td><code>sigint</code></td><td><code>iq_capture.json</code>, <code>truth.json</code>, <code>sigint_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with <code>--also</code>: <code>iq_capture.npy</code>, <code>iq_capture.sigmf-data</code>, <code>iq_capture.sigmf-meta</code></td></tr>
 <tr><td><code>cuas</code></td><td><code>radar_truth.json</code>, <code>cuas_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with ISAC also <code>isac_truth.json</code> and <code>cuas_isac_scenario.json</code></td></tr>
+<tr><td><code>scene</code></td><td><code>scene.json</code> (one entry per time step), <code>replay_manifest.json</code>, <code>validity_report.md</code></td></tr>
 <tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
 <tr><td><code>space-pass</code></td><td><code>pass.json</code>, <code>elevation.svg</code>, <code>doppler.svg</code></td></tr>

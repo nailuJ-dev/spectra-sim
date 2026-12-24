@@ -58,6 +58,25 @@ pub struct SigintSimulation {
     pub truth: SigintTruth,
 }
 
+/// Antenna gains toward each other, cable and polarization losses removed.
+pub(crate) fn link_gains_dbi(emitter: &Emitter, receiver: &Receiver) -> Result<(f64, f64)> {
+    let tx = effective_directional_gain_dbi(
+        &emitter.antenna,
+        emitter.state,
+        receiver.state.position_enu_m,
+        emitter.center_frequency_hz,
+    )? - emitter.antenna.cable_loss_db
+        - emitter.antenna.polarization_loss_db;
+    let rx = effective_directional_gain_dbi(
+        &receiver.antenna,
+        receiver.state,
+        emitter.state.position_enu_m,
+        emitter.center_frequency_hz,
+    )? - receiver.antenna.cable_loss_db
+        - receiver.antenna.polarization_loss_db;
+    Ok((tx, rx))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_iq(
     emitter: &Emitter,
@@ -79,20 +98,7 @@ pub fn simulate_iq(
         });
     }
 
-    let tx_effective_gain_dbi = effective_directional_gain_dbi(
-        &emitter.antenna,
-        emitter.state,
-        receiver.state.position_enu_m,
-        emitter.center_frequency_hz,
-    )? - emitter.antenna.cable_loss_db
-        - emitter.antenna.polarization_loss_db;
-    let rx_effective_gain_dbi = effective_directional_gain_dbi(
-        &receiver.antenna,
-        receiver.state,
-        emitter.state.position_enu_m,
-        emitter.center_frequency_hz,
-    )? - receiver.antenna.cable_loss_db
-        - receiver.antenna.polarization_loss_db;
+    let (tx_effective_gain_dbi, rx_effective_gain_dbi) = link_gains_dbi(emitter, receiver)?;
 
     let mut rng = DeterministicRng::new(seed);
     let budget = link_budget(

@@ -1,0 +1,267 @@
+{
+  "schema_version": "spectra-sim-scenario-v1",
+  "seed": 900052801,
+  "timestamp_ms": 0,
+  "origin": {
+    "latitude_deg": 48.1173,
+    "longitude_deg": -1.6778,
+    "altitude_m": 35.0
+  },
+  "environment": {
+    "temperature_k": 290.0,
+    "ground_reflection_coefficient": -0.65,
+    "extra_loss_db": 2.0
+  },
+  "propagation": {
+    "kind": "free_space"
+  },
+  "emitters": [
+    {
+      "id": "drone-01-link",
+      "center_frequency_hz": 2440000000.0,
+      "bandwidth_hz": 20000000.0,
+      "tx_power_dbm": 14.0,
+      "antenna": {
+        "gain_dbi": 2.0,
+        "polarization_loss_db": 0.5,
+        "cable_loss_db": 0.5
+      },
+      "state": {
+        "position_enu_m": {
+          "x": 400.0,
+          "y": 100.0,
+          "z": 60.0
+        },
+        "velocity_enu_mps": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "waveform": {
+        "kind": "ofdm",
+        "subcarriers": 64,
+        "subcarrier_spacing_hz": 312500.0
+      }
+    },
+    {
+      "id": "wifi-ap",
+      "center_frequency_hz": 2437000000.0,
+      "bandwidth_hz": 20000000.0,
+      "tx_power_dbm": 17.0,
+      "antenna": {
+        "gain_dbi": 2.0,
+        "polarization_loss_db": 0.5,
+        "cable_loss_db": 0.5
+      },
+      "state": {
+        "position_enu_m": {
+          "x": -120.0,
+          "y": 80.0,
+          "z": 3.0
+        },
+        "velocity_enu_mps": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "waveform": {
+        "kind": "ofdm",
+        "subcarriers": 64,
+        "subcarrier_spacing_hz": 312500.0
+      }
+    }
+  ],
+  "receivers": [
+    {
+      "id": "site-01",
+      "sample_rate_hz": 40000000.0,
+      "noise_figure_db": 5.0,
+      "adc_bits": 12,
+      "full_scale_v": 1.0,
+      "oscillator_ppm": 0.5,
+      "phase_noise_rad_std": 0.0005,
+      "iq_gain_imbalance_db": 0.1,
+      "iq_phase_imbalance_deg": 0.2,
+      "agc_target_rms": 0.25,
+      "antenna": {
+        "gain_dbi": 8.0,
+        "polarization_loss_db": 0.5,
+        "cable_loss_db": 1.0
+      },
+      "state": {
+        "position_enu_m": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 10.0
+        },
+        "velocity_enu_mps": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "yaw_deg": 0.0
+      }
+    }
+  ],
+  "targets": [
+    {
+      "id": "drone-01",
+      "kind": "drone",
+      "state": {
+        "position_enu_m": {
+          "x": 400.0,
+          "y": 100.0,
+          "z": 60.0
+        },
+        "velocity_enu_mps": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "rcs_m2": 0.18,
+      "rotor_radius_m": 0.12,
+      "rotor_rpm": 5200.0,
+      "rotor_count": 4,
+      "rf_tx_power_dbm": 14.0,
+      "rf_burstiness": 0.62,
+      "angular_rate_dps": 13.0,
+      "cooperative_identity": {
+        "kind": "RemoteId",
+        "identity": "RID-SIM-001",
+        "source_confidence": 0.99
+      },
+      "rf_center_frequency_hz": 2440000000.0,
+      "rf_bandwidth_hz": 20000000.0,
+      "sensing_model": "uav_small"
+    },
+    {
+      "id": "drone-02",
+      "kind": "drone",
+      "state": {
+        "position_enu_m": {
+          "x": -200.0,
+          "y": 300.0,
+          "z": 90.0
+        },
+        "velocity_enu_mps": {
+          "x": 6.0,
+          "y": -4.0,
+          "z": 0.0
+        },
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "rcs_m2": 0.18,
+      "rotor_radius_m": 0.12,
+      "rotor_rpm": 5200.0,
+      "rotor_count": 4,
+      "rf_tx_power_dbm": 14.0,
+      "rf_burstiness": 0.62,
+      "angular_rate_dps": 13.0,
+      "cooperative_identity": null,
+      "rf_center_frequency_hz": 2440000000.0,
+      "rf_bandwidth_hz": 20000000.0,
+      "sensing_model": "uav_small"
+    }
+  ],
+  "sigint_job": null,
+  "cuas_job": null,
+  "scene": {
+    "duration_s": 20.0,
+    "step_s": 2.0,
+    "trajectories": [
+      {
+        "kind": "emitter",
+        "id": "drone-01-link",
+        "waypoints": [
+          {
+            "t_s": 0.0,
+            "position_enu_m": {
+              "x": 400.0,
+              "y": 100.0,
+              "z": 60.0
+            }
+          },
+          {
+            "t_s": 10.0,
+            "position_enu_m": {
+              "x": 250.0,
+              "y": 100.0,
+              "z": 60.0
+            }
+          },
+          {
+            "t_s": 20.0,
+            "position_enu_m": {
+              "x": 150.0,
+              "y": 20.0,
+              "z": 40.0
+            }
+          }
+        ]
+      },
+      {
+        "kind": "target",
+        "id": "drone-01",
+        "waypoints": [
+          {
+            "t_s": 0.0,
+            "position_enu_m": {
+              "x": 400.0,
+              "y": 100.0,
+              "z": 60.0
+            }
+          },
+          {
+            "t_s": 10.0,
+            "position_enu_m": {
+              "x": 250.0,
+              "y": 100.0,
+              "z": 60.0
+            }
+          },
+          {
+            "t_s": 20.0,
+            "position_enu_m": {
+              "x": 150.0,
+              "y": 20.0,
+              "z": 40.0
+            }
+          }
+        ]
+      }
+    ],
+    "radar": {
+      "sensor_ids": [
+        "site-01"
+      ],
+      "config": {
+        "carrier_frequency_hz": 3500000000.0,
+        "bandwidth_hz": 100000000.0,
+        "tx_power_dbm": 46.0,
+        "tx_gain_dbi": 24.0,
+        "rx_gain_dbi": 24.0,
+        "noise_figure_db": 5.0,
+        "system_loss_db": 4.0,
+        "coherent_time_s": 0.02,
+        "array_elements": 64,
+        "element_spacing_lambda": 0.5
+      }
+    }
+  }
+}

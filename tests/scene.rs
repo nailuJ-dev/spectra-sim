@@ -1,0 +1,146 @@
+//! Time-stepped scenes checked against the single-link functions and by hand.
+
+use spectra_sim::{
+    run_scene, simulate_iq, thermal_noise_dbm, EntityKind, Scenario, Scene, Trajectory, Vec3,
+    Waypoint,
+};
+
+fn example() -> Scenario {
+    serde_json::from_str(include_str!("../examples/scenarios/scene_two_drones.json")).unwrap()
+}
+
+fn close(a: f64, b: f64, tolerance: f64) {
+    assert!((a - b).abs() <= tolerance, "{a} differs from {b}");
+}
+
+fn point(t_s: f64, x: f64, y: f64) -> Waypoint {
+    Waypoint {
+        t_s,
+        position_enu_m: Vec3 { x, y, z: 0.0 },
+    }
+}
+
+#[test]
+fn waypoints_give_position_velocity_and_heading() {
+    let scenario = example();
+    let initial = scenario.targets[0].state;
+    let scene = Scene {
+        duration_s: 30.0,
+        step_s: 1.0,
+        trajectories: vec![Trajectory {
+            kind: EntityKind::Target,
+            id: "drone-01".into(),
+            waypoints: vec![point(10.0, 0.0, 0.0), point(20.0, 100.0, 0.0)],
+        }],
+        radar: None,
+    };
+    let at = |t| scene.state_at(EntityKind::Target, "drone-01", initial, t);
+    assert_eq!(at(0.0).position_enu_m.x, 0.0);
+    assert_eq!(at(0.0).velocity_enu_mps.x, 0.0);
+    close(at(15.0).position_enu_m.x, 50.0, 1e-12);
+    close(at(15.0).velocity_enu_mps.x, 10.0, 1e-12);
+    // Due East is a heading of 90 degrees.
+    close(at(15.0).yaw_deg, 90.0, 1e-12);
+    assert_eq!(at(25.0).position_enu_m.x, 100.0);
+    assert_eq!(at(25.0).velocity_enu_mps.x, 0.0);
+}
+
+#[test]
+fn an_entity_without_trajectory_keeps_its_velocity() {
+    let run = run_scene(&example()).unwrap();
+    assert_eq!(run.steps.len(), 11);
+    let last = run.steps.last().unwrap();
+    let drone = last.entities.iter().find(|v| v.id == "drone-02").unwrap();
+    // Start (-200, 300) m, velocity (6, -4) m/s, 20 s.
+    close(drone.state.position_enu_m.x, -80.0, 1e-9);
+    close(drone.state.position_enu_m.y, 220.0, 1e-9);
+}
+
+#[test]
+fn a_single_link_matches_the_capture_simulation() {
+    let mut scenario = example();
+    scenario.emitters.truncate(1);
+    scenario.targets.clear();
+    scenario.scene = Some(Scene {
+        duration_s: 0.0,
+        step_s: 1.0,
+        trajectories: Vec::new(),
+        radar: None,
+    });
+    let link = &run_scene(&scenario).unwrap().steps[0].links[0];
+    let capture = simulate_iq(
+        &scenario.emitters[0],
+        &scenario.receivers[0],
+        scenario.environment,
+        scenario.propagation,
+        scenario.timestamp_ms,
+        64,
+        scenario.seed,
+    )
+    .unwrap();
+    close(
+        link.received_power_dbm,
+        capture.truth.received_power_dbm,
+        1e-9,
+    );
+    close(link.snr_db, capture.truth.snr_db, 1e-9);
+    close(link.doppler_hz, capture.truth.doppler_hz, 1e-9);
+    // No other emitter, so no interference.
+    close(link.sinr_db, link.snr_db, 1e-9);
+}
+
+#[test]
+fn interference_adds_in_linear_power_over_the_shared_band() {
+    let scenario = example();
+    let step = &run_scene(&scenario).unwrap().steps[0];
+    let [wanted, other] = [&step.links[0], &step.links[1]];
+    let noise_dbm = thermal_noise_dbm(
+        20.0e6,
+        scenario.environment.temperature_k,
+        scenario.receivers[0].noise_figure_db,
+    )
+    .unwrap();
+    // 2440 and 2437 MHz with 20 MHz each share 17 MHz: 85 % of the interferer.
+    let total_mw =
+        10f64.powf(noise_dbm / 10.0) + 0.85 * 10f64.powf(other.received_power_dbm / 10.0);
+    close(
+        wanted.sinr_db,
+        wanted.received_power_dbm - 10.0 * total_mw.log10(),
+        1e-9,
+    );
+    close(wanted.delay_s, wanted.distance_m / 299_792_458.0, 1e-15);
+}
+
+#[test]
+fn every_sensor_measures_every_target_at_every_step() {
+    let run = run_scene(&example()).unwrap();
+    for step in &run.steps {
+        assert_eq!(step.detections.len(), 2);
+    }
+    // Distance from (0, 0, 10) to (400, 100, 60) m.
+    let range = (400.0f64 * 400.0 + 100.0 * 100.0 + 50.0 * 50.0).sqrt();
+    close(run.steps[0].detections[0].truth.range_m, range, 1e-9);
+    assert_eq!(run.manifest, run_scene(&example()).unwrap().manifest);
+}
+
+#[test]
+fn invalid_scenes_are_rejected() {
+    let base = example();
+    let mut bad = base.clone();
+    bad.scene.as_mut().unwrap().step_s = 0.0;
+    assert!(bad.validate().is_err());
+    let mut bad = base.clone();
+    bad.scene.as_mut().unwrap().duration_s = 1.0e9;
+    assert!(bad.validate().is_err());
+    let mut bad = base.clone();
+    bad.scene.as_mut().unwrap().trajectories[0].id = "absent".into();
+    assert!(bad.validate().is_err());
+    let mut bad = base.clone();
+    bad.scene.as_mut().unwrap().trajectories[0]
+        .waypoints
+        .reverse();
+    assert!(bad.validate().is_err());
+    let mut bad = base;
+    bad.scene = None;
+    assert!(run_scene(&bad).is_err());
+}

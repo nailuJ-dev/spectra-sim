@@ -14,11 +14,13 @@ mod validate;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand, ValueEnum};
-use spectra_sim::{run_cuas, run_sigint, DomainRandomization, Result, RunKind, SimError};
+use spectra_sim::{
+    run_cuas, run_scene, run_sigint, DomainRandomization, Result, RunKind, SimError,
+};
 
 use io::{
     ensure_dir, load_scenario, read_json, write_cuas_outputs, write_iq_extras, write_json,
-    write_sigint_outputs, write_validity_report,
+    write_scene_outputs, write_sigint_outputs, write_validity_report,
 };
 
 #[derive(Debug, Parser)]
@@ -37,6 +39,7 @@ struct Cli {
 pub enum KindArg {
     Sigint,
     Cuas,
+    Scene,
 }
 
 impl KindArg {
@@ -45,6 +48,7 @@ impl KindArg {
         match self {
             KindArg::Sigint => "sigint",
             KindArg::Cuas => "cuas",
+            KindArg::Scene => "scene",
         }
     }
 }
@@ -54,6 +58,7 @@ impl From<KindArg> for RunKind {
         match kind {
             KindArg::Sigint => RunKind::Sigint,
             KindArg::Cuas => RunKind::Cuas,
+            KindArg::Scene => RunKind::Scene,
         }
     }
 }
@@ -86,6 +91,14 @@ enum Command {
         scenario: PathBuf,
         /// Output directory.
         #[arg(long, default_value = "artifacts/cuas")]
+        out: PathBuf,
+    },
+    /// Run the time-stepped scene of a scenario: links and detections at every step.
+    Scene {
+        /// Path to the scenario JSON file.
+        scenario: PathBuf,
+        /// Output directory.
+        #[arg(long, default_value = "artifacts/scene")]
         out: PathBuf,
     },
     /// Apply domain randomization to a scenario.
@@ -235,6 +248,7 @@ fn dispatch(command: Command) -> Result<()> {
             also,
         } => cmd_sigint(&scenario, &out, &also),
         Command::Cuas { scenario, out } => cmd_cuas(&scenario, &out),
+        Command::Scene { scenario, out } => cmd_scene(&scenario, &out),
         Command::Randomize {
             scenario,
             randomization,
@@ -292,6 +306,13 @@ fn cmd_cuas(scenario_path: &Path, out: &Path) -> Result<()> {
     let scenario = load_scenario(scenario_path)?;
     let run = run_cuas(&scenario)?;
     write_cuas_outputs(out, &run)?;
+    write_validity_report(out, &scenario)
+}
+
+fn cmd_scene(scenario_path: &Path, out: &Path) -> Result<()> {
+    let scenario = load_scenario(scenario_path)?;
+    let run = run_scene(&scenario)?;
+    write_scene_outputs(out, &run)?;
     write_validity_report(out, &scenario)
 }
 

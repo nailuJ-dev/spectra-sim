@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::{CuasRun, PassConfig, PassResult, Scenario, SigintRun};
+use crate::{CuasRun, PassConfig, PassResult, Scenario, SceneRun, SigintRun};
 
 fn schema_value<T: schemars::JsonSchema>() -> Value {
     let schema = schemars::schema_for!(T);
@@ -28,6 +28,11 @@ pub fn sigint_run_schema() -> Value {
 /// JSON Schema of the result of a counter-UAS run ([`CuasRun`]).
 pub fn cuas_run_schema() -> Value {
     schema_value::<CuasRun>()
+}
+
+/// JSON Schema of the result of a scene run ([`SceneRun`]).
+pub fn scene_run_schema() -> Value {
+    schema_value::<SceneRun>()
 }
 
 /// JSON Schema of a `space-pass` config file ([`PassConfig`]).

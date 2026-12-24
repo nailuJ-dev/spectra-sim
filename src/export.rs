@@ -148,7 +148,7 @@ pub fn cuas_recorded_scenario(
         .ok_or_else(|| SimError::InvalidArgument("scenario has no cuas_job".into()))?
         .radar;
     let measurement = &observe(
-        scenario,
+        scenario.seed,
         measurement,
         radar.bandwidth_hz * radar.coherent_time_s,
         radar.coherent_time_s,
@@ -196,7 +196,7 @@ pub fn cuas_isac_scenario(
     // OFDM sensing integrates over the occupied band and all symbols.
     let bandwidth_hz = crate::SPEED_OF_LIGHT_MPS / (2.0 * measurement.range_resolution_m);
     let observed = observe(
-        scenario,
+        scenario.seed,
         &measurement.radar,
         // The cyclic prefix lengthens the dwell but adds no processed energy.
         bandwidth_hz * measurement.symbols as f64 / measurement.subcarrier_spacing_hz,
@@ -242,14 +242,14 @@ pub fn cuas_isac_scenario(
 ///
 /// No detection threshold is applied: a dwell is reported even when the target
 /// would be missed. The draw depends only on the scenario seed.
-fn observe(
-    scenario: &Scenario,
+pub(crate) fn observe(
+    seed: u64,
     truth: &RadarMeasurement,
     time_bandwidth: f64,
     coherent_time_s: f64,
     sensing_model: Option<SensingTargetModel>,
 ) -> Result<RadarMeasurement> {
-    let mut rng = DeterministicRng::new(scenario.seed ^ 0x4F42_5345_5256_4544);
+    let mut rng = DeterministicRng::new(seed ^ 0x4F42_5345_5256_4544);
     let (fluctuation, fluctuation_db) = match sensing_model {
         Some(model) => {
             let db = model.draw_fluctuation_db(&mut rng)?;

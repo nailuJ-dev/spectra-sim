@@ -98,6 +98,21 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
 
+### Scenes over time
+
+A scenario with a `scene` block describes several objects that move. `spectra-sim examples show scene_two_drones` prints a complete one.
+
+```bash
+spectra-sim examples show scene_two_drones > scene.json
+spectra-sim scene scene.json --out out/scene
+```
+
+* `duration_s` and `step_s` set the time samples (at most 10,000 steps, both ends included).
+* `trajectories` give waypoints (`t_s`, `position_enu_m`) for an `emitter`, `receiver` or `target`, joined by straight segments at constant speed. A moving object turns its heading along its track. Objects without a trajectory keep their initial velocity.
+* Each step holds one link per emitter and receiver: received power, SNR, SINR, Doppler and delay. The interference of the other emitters adds in linear power, in proportion to the part of their band that falls in the wanted band (flat spectrum assumed).
+* `radar` lists the receivers that also act as monostatic radars. Each measures every target: noise-free `truth` and one simulated dwell in `measured`. No detection threshold is applied yet.
+* Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step.
+
 ### Terrain and sensing targets in scenarios
 
 `spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.
@@ -182,6 +197,10 @@ spectra-sim space-pass examples/space/vanguard1_pass.json --out out/pass
 The config names the TLE, the ground station (WGS-84 latitude, longitude, height, elevation mask), `start_utc`, `duration_s`, `step_s` (at most 100000 samples), `carrier_frequency_hz` and an EOP file (`finals2000a` or `c04_20u24`, path relative to the config); `spectra-sim schema pass-config` and `schema pass-result` print the JSON Schemas of the config and of `pass.json`. The observables are **light-time corrected**: the transmit epoch is solved iteratively and the geometry is evaluated in the quasi-inertial TEME frame, so the Earth's rotation during the signal flight (Sagnac) is included; the result agrees with the library's generic `solve_absolute_one_way_link` (GCRF ephemerides) to under 1 m in range and 0.05 Hz in Doppler on the example. Nothing is downloaded: the example ships a four-day excerpt of the official IERS EOP 20 C04 series (`examples/space/eop_c04_2000-06.txt`, with its source); for other dates point `eop.path` at the full IERS `eopc04` or `finals2000A` file. For dates beyond the observed data, add `--eop-predictions` to use the `finals2000A` prediction rows.
 
 Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kvn` or `.xml`) to propagate a CCSDS OMM, which also covers catalog numbers above 99999.
+
+## What's new in 0.8.0
+
+Scenes with several moving emitters and targets: see [Scenes over time](#scenes-over-time). Not yet released.
 
 ## What's new in 0.7.0
 
