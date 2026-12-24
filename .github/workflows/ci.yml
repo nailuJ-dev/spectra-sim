@@ -215,8 +215,9 @@ jobs:
           printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar orekit-sidecar/target/spectra-orekit-sidecar-1.0.0.jar > "$data/health.json"
           python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["ok"] and r["dataConfigured"]' "$data/health.json"
 
-  # Compare against the exact 0.5.0 main baseline before this consolidation.
-  # This is now a blocking API compatibility gate; it does not prove behavioral compatibility.
+  # Compare against the commit that froze the 1.0 interfaces. `release-type:
+  # minor` rejects any breaking change, whatever the version number says.
+  # This is a blocking API gate; it does not prove behavioral compatibility.
   semver:
     runs-on: ubuntu-latest
     env:
@@ -231,7 +232,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2
         with:
-          baseline-rev: e4112c35bd027c0e2ac3e4c0b64cd0f60592202f
+          baseline-rev: 7bdcd05ec93a28fd89a96d855e538ff8820bfe54
+          release-type: minor
 
   # Measured line coverage of the root crate (cargo llvm-cov --all-features):
   # 78.36% of lines (6704 lines, 1451 missed). Gate = floor(78.36) - 2 = 76;
