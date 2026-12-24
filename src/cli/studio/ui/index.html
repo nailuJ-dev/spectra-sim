@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectra Studio</title>
+<link rel="stylesheet" href="maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Spectra Studio</h1>
+  <label>Example <select id="examples"></select></label>
+  <label class="file">Open file <input id="open" type="file" accept=".json,application/json"></label>
+  <button id="save" type="button">Save scenario</button>
+  <button id="run" type="button" class="primary">Run</button>
+  <span id="status" role="status"></span>
+</header>
+<main>
+  <section class="left">
+    <div class="views">
+      <button type="button" data-view="plan" class="active">Plan</button>
+      <button type="button" data-view="3d">3D</button>
+      <label><input id="online" type="checkbox"> Online background</label>
+      <label class="file">Buildings (GeoJSON) <input id="buildings" type="file" accept=".geojson,.json"></label>
+    </div>
+    <div id="map" aria-label="Scenario map"></div>
+    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. The background and buildings are shown only: they do not change the results.</p>
+    <form id="inspector"></form>
+  </section>
+  <section class="right">
+    <nav>
+      <button type="button" data-tab="scenario" class="active">Scenario</button>
+      <button type="button" data-tab="results">Results</button>
+      <button type="button" data-tab="validity">Validity</button>
+    </nav>
+    <div id="scenario" class="tab active">
+      <textarea id="json" spellcheck="false" aria-label="Scenario JSON"></textarea>
+    </div>
+    <div id="results" class="tab"><p>Run a scenario to see results.</p></div>
+    <div id="validity" class="tab"><p>Run a scenario to see the models it uses.</p></div>
+  </section>
+</main>
+<script src="maplibre-gl-csp.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
