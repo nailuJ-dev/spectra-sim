@@ -2,7 +2,7 @@
 
 ### Fixed
 - The C-UAS sensor frame and candidate track are now simulated measurements (Swerling I fluctuation, range, velocity and angle errors, line-of-sight velocity only) instead of copies of the ground truth.
- I/Q samples now carry thermal noise `kTF * fs` over the sampled bandwidth. Previously the noise of the occupied bandwidth was spread over the whole sample rate, which understated its density by `fs / B`. `thermal_noise_dbm` and `snr_db` keep their meaning (referred to the occupied bandwidth).
+- I/Q samples now carry thermal noise `kTF * fs` over the sampled bandwidth. Previously the noise of the occupied bandwidth was spread over the whole sample rate, which understated its density by `fs / B`. `thermal_noise_dbm` and `snr_db` keep their meaning (referred to the occupied bandwidth).
 - The AGC levels the total signal plus noise power instead of the signal alone, so low-SNR captures no longer saturate the ADC.
 - `propagate_stack` now follows refraction and includes all multiple reflections; it previously applied each interface at the incidence angle and ignored reflections.
 - The Sionna RT adapter applies the same noise and AGC rules.
@@ -12,12 +12,13 @@
 - UT1-UTC interpolation no longer ramps through a leap second.
 - OCM trajectory times relative to `EPOCH_TZERO` are accepted.
 - I/Q generation rejects a carrier or subcarrier beyond the Nyquist frequency instead of aliasing it.
-
 - Receiver noise is `k (T + 290 K (F - 1)) B`, so the noise figure keeps its 290 K definition at other antenna temperatures.
 - Pass prediction and the native orbit backend use the SGP4 WGS-72 constants the elements are fitted with.
 - ISAC coherent time includes the NR normal cyclic prefix.
 
 ### Added
+- `spectra-sim studio` serves a local web page to edit, run and inspect scenarios.
+- The studio map has plan and 3D views with relief and buildings (MapLibre GL JS), GeoJSON building overlays and an offline mode.
 - Scenario files can select the Irregular Terrain Model (`"kind": "itm"`) over a `terrain` grid, and a 3GPP TR 38.901 RCS model per target (`sensing_model`).
 - `"kind": "fixed_excess"` propagation, a one-way loss relative to free space.
 - `TerrainGrid`, `Scenario::itm_link` and `Scenario::link_propagation`, and the `cuas_uav_terrain` example.

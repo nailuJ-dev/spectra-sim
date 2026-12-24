@@ -63,3 +63,16 @@ analytical or synthetic checks.
 After 1.0.0, stop this initial development program. Subsequent work is
 maintenance and vulnerability remediation unless a maintainer separately
 approves a new product scope.
+
+## Approved extensions
+
+The maintainer extended the scope on 2026-12-24. Each item is delivered as its own change, under the tranche closure rules above.
+
+1. Spectra Studio: local server, scenario editor, 2D and 3D map, runs, plots, validity report.
+2. Coverage and link budget: received power and SNR over an area, with the calculation detail.
+3. 3GPP TR 38.901 sensing targets with angle-dependent radar cross-section.
+4. ITM terrain model, checked against the NTIA reference cases, with terrain profiles.
+5. Radar detection: range-Doppler map, CFAR, probability of detection.
+6. Buildings from GeoJSON: single reflection and knife-edge diffraction.
+7. OFDM with QAM and cyclic prefix, bit error rate curves.
+8. Studies: interference, parameter sweeps, comparison with measurements, hashed reports.

@@ -7,6 +7,7 @@ mod replay_cmd;
 #[cfg(feature = "schema")]
 mod schema_cmd;
 mod space_pass;
+mod studio;
 mod sweep;
 mod validate;
 
@@ -166,6 +167,12 @@ enum Command {
         #[arg(long, default_value = "artifacts/space-pass")]
         out: PathBuf,
     },
+    /// Serve Spectra Studio, a local web page to edit, run and inspect scenarios.
+    Studio {
+        /// Loopback TCP port (0 picks a free one).
+        #[arg(long, default_value_t = 8787)]
+        port: u16,
+    },
     /// List or print the example scenarios embedded in this binary.
     Examples {
         #[command(subcommand)]
@@ -263,6 +270,7 @@ fn dispatch(command: Command) -> Result<()> {
             out,
             eop_predictions,
         } => space_pass::run(&config, &out, eop_predictions),
+        Command::Studio { port } => studio::run(port),
         Command::Examples { action } => match action {
             ExamplesAction::List => examples::run_list(),
             ExamplesAction::Show { name } => examples::run_show(&name),
