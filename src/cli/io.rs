@@ -6,10 +6,10 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use spectra_sim::artifact_io::{read_regular_bounded, MAX_TRANSFER_BYTES};
-use spectra_sim::formats::{iq_to_npy_bytes, sigmf_data_bytes, sigmf_meta_json};
+use spectra_sim::formats::{iq_to_npy_bytes, sigmf_annotations, sigmf_data_bytes, sigmf_meta_json};
 use spectra_sim::report::{scenario_validity_ledger, validity_report_markdown};
 use spectra_sim::{
-    sigint_golden_scenario, CuasRun, IqCaptureOut, Result, Scenario, SceneRun, SigintRun, SimError,
+    sigint_golden_scenario, CuasRun, Result, Scenario, SceneRun, SigintRun, SimError,
 };
 
 use super::ExtraFormat;
@@ -75,7 +75,13 @@ pub fn write_sigint_outputs(dir: &Path, scenario: &Scenario, run: &SigintRun) ->
 
 /// Writes the optional I/Q interchange files next to `iq_capture.json`.
 /// Duplicate formats are written once. `dir` must already exist.
-pub fn write_iq_extras(dir: &Path, capture: &IqCaptureOut, formats: &[ExtraFormat]) -> Result<()> {
+pub fn write_iq_extras(
+    dir: &Path,
+    scenario: &Scenario,
+    run: &SigintRun,
+    formats: &[ExtraFormat],
+) -> Result<()> {
+    let capture = &run.simulation.capture;
     if formats.contains(&ExtraFormat::Npy) {
         let path = dir.join("iq_capture.npy");
         fs::write(&path, iq_to_npy_bytes(capture)).map_err(|error| io_with_path(error, &path))?;
@@ -85,10 +91,11 @@ pub fn write_iq_extras(dir: &Path, capture: &IqCaptureOut, formats: &[ExtraForma
         let data_path = dir.join(data_name);
         fs::write(&data_path, sigmf_data_bytes(capture))
             .map_err(|error| io_with_path(error, &data_path))?;
-        write_json(
-            &dir.join("iq_capture.sigmf-meta"),
-            &sigmf_meta_json(capture, data_name),
-        )?;
+        let mut meta = sigmf_meta_json(capture, data_name);
+        let truth = &run.simulation.truth;
+        let emitter = scenario.emitter(&truth.emitter_id)?;
+        meta["annotations"] = sigmf_annotations(capture, emitter, truth).into();
+        write_json(&dir.join("iq_capture.sigmf-meta"), &meta)?;
     }
     Ok(())
 }

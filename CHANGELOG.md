@@ -7,6 +7,7 @@
 - Spectra Studio runs scenes, plays them on the map and shows each time step.
 - Release workflow: Python wheels for five platforms and a source distribution, clean install tests, scientific validation reports and build provenance on the GitHub Release, optional PyPI upload through trusted publishing (`docs/RELEASE.md`).
 - Scene `capture`: an I/Q snapshot of all emitters at every step.
+- SigMF export now fills `annotations`: emitter label, sample range and frequency edges, one box per pulse for pulse trains.
 - Coverage maps: a `coverage` block and the `coverage` command give the best server, received power, SNR and SINR on a grid, as CSV, KML and WGS 84 GeoTIFF files. `coverage_urban` example; Spectra Studio shows the map.
 
 ## 0.7.0 (unreleased)

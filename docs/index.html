@@ -244,6 +244,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 </table></div>
 <p><b>Truth versus measurement.</b> <code>*_truth.json</code> files are noise-free. <code>cuas_scenario.json</code> and <code>cuas_isac_scenario.json</code> contain simulated measurements. Do not give truth files to a model under test.</p>
 <p><b>I/Q samples</b> are 32-bit floats normalized so that magnitude 1 on a component is the ADC full scale (<code>full_scale_v</code>). The NumPy file is <code>complex64</code> with shape <code>(N,)</code>; the SigMF data type is <code>cf32_le</code>.</p>
+<p><b>SigMF annotations</b> label the emitter with its sample range and frequency edges (radio frequency, Doppler and oscillator offset included, clipped to the captured band). A pulse train has one box per pulse, spanning the main spectral lobe (&plusmn;1/&tau; for pulse width &tau;); other waveforms have one box over the whole capture: the subcarrier band for OFDM, one DFT bin (<i>f<sub>s</sub></i>/<i>N</i>) for a tone. Energy outside these edges (pulse side lobes, phase noise) is not boxed.</p>
 <pre><code>import numpy as np
 iq = np.load("out/iq_capture.npy")</code></pre>
 <p>The tokens in <code>cuas_isac_scenario.json</code> are simulation metadata only. They authorize nothing on a real network.</p>

@@ -61,7 +61,7 @@ The background, relief and buildings are for orientation only. They do not chang
 | --- | --- | --- |
 | JSON (always) | `iq_capture.json` | `samples[]` of `{i, q}` (`f32`) plus `sample_rate_hz`, `center_frequency_hz` |
 | NumPy (`--also npy`) | `iq_capture.npy` | `complex64` (`<c8`), shape `(N,)` |
-| SigMF (`--also sigmf`) | `iq_capture.sigmf-data`, `iq_capture.sigmf-meta` | interleaved little-endian `f32` I/Q (`cf32_le`); metadata with sample rate and centre frequency |
+| SigMF (`--also sigmf`) | `iq_capture.sigmf-data`, `iq_capture.sigmf-meta` | interleaved little-endian `f32` I/Q (`cf32_le`); metadata with sample rate, centre frequency and time-frequency annotations |
 
 ```python
 import numpy as np
