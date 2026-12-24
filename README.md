@@ -123,6 +123,21 @@ spectra-sim scene scene.json --out out/scene
 * Spectra Studio plays a scene: objects move on the map, with the tables and the spectrum of each step.
 * Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step.
 
+### Coverage maps
+
+A scenario with a `coverage` block evaluates every emitter on a grid of receiver positions.
+
+```bash
+spectra-sim examples show coverage_urban > coverage.json
+spectra-sim coverage coverage.json --out out/coverage
+```
+
+* `receiver_id` names the receiver whose antenna, noise figure and sample rate are used at every point; `west_m`, `south_m`, `spacing_m`, `columns` and `rows` set the grid; `height_m` is the antenna height above the terrain grid, or above `z = 0` without one.
+* Each point holds the best server by received power, with its power (dBm), SNR and SINR (dB). A point equals the single link budget at that position.
+* Points within 1 m of an emitter, or inside a building, have no value.
+* Outputs: `coverage.csv`, `coverage.kml` (power from -120 to -50 dBm), and `received_power_dbm.tif`, `snr_db.tif`, `sinr_db.tif` (32-bit float GeoTIFF, transverse Mercator on WGS 84 centred on the scenario origin, no value = NaN).
+* Random propagation (`rician`) is rejected. The grid is limited to 200,000 points times emitters.
+
 ### Terrain and sensing targets in scenarios
 
 `spectra-sim examples show cuas_uav_terrain` prints a complete scenario: a small UAV behind a ridge.

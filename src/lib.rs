@@ -4,6 +4,8 @@
 
 pub mod artifact_io;
 pub mod buildings;
+pub mod coverage;
+pub mod coverage_export;
 pub mod error;
 pub mod execution;
 pub mod export;
@@ -37,6 +39,8 @@ pub mod water;
 pub mod world;
 
 pub use buildings::{Building, BuildingMaterial};
+pub use coverage::*;
+pub use coverage_export::*;
 pub use error::{Result, SimError};
 pub use export::*;
 pub use interfaces::*;

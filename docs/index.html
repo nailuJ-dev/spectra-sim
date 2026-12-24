@@ -136,6 +136,7 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>space-pass &lt;config&gt;</code></td><td>Satellite pass prediction</td><td><code>--out</code> (<code>artifacts/space-pass</code>), <code>--eop-predictions</code></td></tr>
 <tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
 <tr><td><code>ber</code></td><td>OFDM bit error rates in white noise, measured and exact</td><td><code>--out</code> (<code>artifacts/ber</code>), <code>--max-eb-n0-db</code> (16), <code>--bits</code> (200,000), <code>--seed</code> (1)</td></tr>
+<tr><td><code>coverage &lt;scenario&gt;</code></td><td>Coverage map of the <code>coverage</code> block</td><td><code>--out</code> (<code>artifacts/coverage</code>)</td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
@@ -203,6 +204,10 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <p><code>capture</code> (<code>receiver_id</code>, <code>center_frequency_hz</code>, <code>samples</code> up to 16,384) takes an I/Q snapshot at every step. Each emitter of the band is added at its offset from the tuning frequency with its received power, then thermal noise <i>kTF f<sub>s</sub></i>, and the AGC levels the total. One oscillator phase noise applies to all signals. Emitters fully outside the band are left out; one that crosses its edge is rejected. Snapshots are independent of each other, and samples times emitters times steps is limited to 4,194,304.</p>
 <p>Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step. No detection threshold is applied. See the <code>scene_two_drones</code> example.</p>
 
+<h3>Coverage maps</h3>
+<p><code>coverage</code> evaluates every emitter at each point of a grid: <code>receiver_id</code> (template for antenna, noise figure and sample rate), <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>height_m</code> (above the terrain grid, or above <i>z</i> = 0 without one). A point holds the best server by received power, its power, SNR and SINR, computed as for a scene link, so it equals the single link budget at that position.</p>
+<p>Points within 1 m of an emitter or inside a building have no value: indoor reception is not modelled. Random propagation (<code>rician</code>) is rejected, and the grid is limited to 200,000 points times emitters. In GeoTIFF files each pixel centre is a grid point, in a transverse Mercator projection of WGS 84 centred on the scenario origin with unit scale; it matches the local East-North plane to a few centimetres within 10 km. CSV and KML give geodetic coordinates directly. See the <code>coverage_urban</code> example.</p>
+
 <h3>Waveforms</h3>
 <div class="table"><table>
 <thead><tr><th><code>kind</code></th><th>Parameters</th><th>Baseband signal</th></tr></thead>
@@ -231,6 +236,7 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <tr><td><code>cuas</code></td><td><code>radar_truth.json</code>, <code>cuas_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with ISAC also <code>isac_truth.json</code> and <code>cuas_isac_scenario.json</code></td></tr>
 <tr><td><code>scene</code></td><td><code>scene.json</code> (one entry per time step), <code>replay_manifest.json</code>, <code>validity_report.md</code></td></tr>
 <tr><td><code>ber</code></td><td><code>ber.csv</code></td></tr>
+<tr><td><code>coverage</code></td><td><code>coverage.csv</code>, <code>coverage.kml</code>, <code>received_power_dbm.tif</code>, <code>snr_db.tif</code>, <code>sinr_db.tif</code>, <code>validity_report.md</code></td></tr>
 <tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code></td></tr>
 <tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
 <tr><td><code>space-pass</code></td><td><code>pass.json</code>, <code>elevation.svg</code>, <code>doppler.svg</code></td></tr>

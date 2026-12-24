@@ -1,6 +1,7 @@
 //! Command-line interface for the `spectra-sim` binary.
 
 mod ber_cmd;
+mod coverage_cmd;
 mod examples;
 mod io;
 mod plot_cmd;
@@ -100,6 +101,14 @@ enum Command {
         scenario: PathBuf,
         /// Output directory.
         #[arg(long, default_value = "artifacts/scene")]
+        out: PathBuf,
+    },
+    /// Compute the coverage map of a scenario: CSV, KML and GeoTIFF files.
+    Coverage {
+        /// Path to the scenario JSON file.
+        scenario: PathBuf,
+        /// Output directory.
+        #[arg(long, default_value = "artifacts/coverage")]
         out: PathBuf,
     },
     /// Apply domain randomization to a scenario.
@@ -264,6 +273,7 @@ fn dispatch(command: Command) -> Result<()> {
         } => cmd_sigint(&scenario, &out, &also),
         Command::Cuas { scenario, out } => cmd_cuas(&scenario, &out),
         Command::Scene { scenario, out } => cmd_scene(&scenario, &out),
+        Command::Coverage { scenario, out } => coverage_cmd::run(&scenario, &out),
         Command::Randomize {
             scenario,
             randomization,

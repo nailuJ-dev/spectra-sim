@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use spectra_sim::report::scenario_validity_ledger;
 use spectra_sim::viz::{constellation_svg, spectrogram_svg, spectrum_svg};
-use spectra_sim::{run_cuas, run_scene, run_sigint, Result, Scenario, SimError};
+use spectra_sim::{run_coverage, run_cuas, run_scene, run_sigint, Result, Scenario, SimError};
 
 use super::http::Request;
 use crate::cli::examples;
@@ -14,6 +14,7 @@ const MAX_STUDIO_SAMPLES: usize = 1 << 20;
 const FFT_LEN: usize = 256;
 /// Longest scene for which a spectrum is drawn at every step.
 const MAX_STUDIO_SPECTRA: usize = 200;
+const MAX_STUDIO_POINTS: usize = 40_000;
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
@@ -123,9 +124,13 @@ pub fn handle(request: &Request, port: u16) -> Response {
 fn run(body: &[u8]) -> Result<Value> {
     let scenario: Scenario = serde_json::from_slice(body)?;
     scenario.validate()?;
-    if scenario.sigint_job.is_none() && scenario.cuas_job.is_none() && scenario.scene.is_none() {
+    if scenario.sigint_job.is_none()
+        && scenario.cuas_job.is_none()
+        && scenario.scene.is_none()
+        && scenario.coverage.is_none()
+    {
         return Err(SimError::InvalidArgument(
-            "scenario declares no sigint_job, cuas_job or scene".into(),
+            "scenario declares no sigint_job, cuas_job, scene or coverage".into(),
         ));
     }
     let ledger = scenario_validity_ledger(&scenario);
@@ -164,6 +169,17 @@ fn run(body: &[u8]) -> Result<Value> {
             "isac_truth": run.isac_measurement,
             "output_sha256": run.manifest.output_sha256,
         });
+    }
+
+    if let Some(spec) = &scenario.coverage {
+        let points = spec.columns * spec.rows;
+        if points > MAX_STUDIO_POINTS {
+            return Err(SimError::DimensionLimit {
+                actual: points,
+                max: MAX_STUDIO_POINTS,
+            });
+        }
+        out["coverage"] = serde_json::to_value(run_coverage(&scenario)?)?;
     }
 
     if scenario.scene.is_some() {
@@ -230,7 +246,7 @@ mod tests {
             let response = handle(&request("POST", "/api/run", body.as_bytes()), 80);
             assert_eq!(response.status, 200, "{name}");
             let value: Value = serde_json::from_slice(&response.body).expect("json");
-            assert!(["sigint", "cuas", "scene"]
+            assert!(["sigint", "cuas", "scene", "coverage"]
                 .iter()
                 .any(|k| value[*k].is_object()));
             assert!(value["validity"]["ledger"]["models"].is_array());
