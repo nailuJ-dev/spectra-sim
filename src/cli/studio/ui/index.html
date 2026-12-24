@@ -23,12 +23,13 @@
       <button type="button" data-view="3d">3D</button>
       <label><input id="online" type="checkbox"> Online background</label>
       <label class="file">Buildings (GeoJSON) <input id="buildings" type="file" accept=".geojson,.json"></label>
+      <button id="map-obstacles" type="button">Use map obstacles</button>
     </div>
     <div class="mapbox">
       <div id="map" aria-label="Scenario map"></div>
       <div id="legend" hidden></div>
     </div>
-    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. Scenario buildings and terrain enter the results with the buildings model; a loaded GeoJSON file is added to the scenario. The buildings and relief of the online background are shown only.</p>
+    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. Scenario buildings and terrain enter the results with the buildings model; a loaded GeoJSON file is added to the scenario. <b>Use map obstacles</b> adds the buildings and relief of the online background around the objects and the coverage grid; until then they are shown only.</p>
     <form id="inspector"></form>
   </section>
   <section class="right">
@@ -46,6 +47,7 @@
 </main>
 <script src="maplibre-gl-csp.js"></script>
 <script src="map.js"></script>
+<script src="obstacles.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
