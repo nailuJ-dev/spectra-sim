@@ -235,6 +235,8 @@ h   = exp(−j 2π d / λ) + Γ (d / d_r) exp(−j 2π d_r / λ)
 model term [dB] = −10 log10(|h|²)</code></pre></li>
 <li><b><code>rician</code></b>: with K = 10<sup>k_factor_db/10</sup>, a line-of-sight term of power K/(K+1) plus complex Gaussian scatter of total power 1/(K+1), so the mean power is 1. A Gaussian shadowing term in dB with standard deviation <code>shadowing_std_db</code> is added to the loss.</li>
 </ul>
+<h3>Irregular Terrain Model</h3>
+<p>The Rust function <code>itm_point_to_point</code> computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), point-to-point mode, for 20 MHz to 20 GHz and antenna heights of 0.5 m to 3,000 m. It is a Rust translation (2026-12-24) of the <a href="https://github.com/NTIA/itm">ITM software</a> created by NTIA, provided without warranty. Scenario files cannot select it yet, and no terrain is downloaded.</p>
 <h3>Doppler</h3>
 <pre class="eq"><code>one-way link:      f_D [Hz] = −v_r / λ
 monostatic radar:  f_D [Hz] = −2 v_r / λ</code></pre>
