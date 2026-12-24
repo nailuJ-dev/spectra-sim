@@ -12,9 +12,9 @@ Its goal is simple: provide reproducible RF environments that are realistic enou
 
 ### Install
 
-* **Release binaries and Docker image.** Pushing a version tag runs the release workflow (`.github/workflows/release.yml`), which is set up to attach `spectra-sim` binaries for Linux, macOS and Windows (with `.sha256` files) and the Orekit sidecar JAR to the GitHub Release, and to publish a Docker image `ghcr.io/nailuj-dev/spectra-sim:<tag>` (run it with `docker run --rm ghcr.io/nailuj-dev/spectra-sim:<tag> examples list`). These only exist for tags that have been pushed; until a release is published, use one of the options below.
+* **Release binaries and Docker image.** Pushing a version tag runs the release workflow (`.github/workflows/release.yml`), which is set up to attach `spectra-sim` binaries for Linux, macOS and Windows (with `.sha256` files), the Orekit sidecar JAR, the Python wheels and the scientific validation reports to the GitHub Release, with signed build provenance, and to publish a Docker image `ghcr.io/nailuj-dev/spectra-sim:<tag>` (run it with `docker run --rm ghcr.io/nailuj-dev/spectra-sim:<tag> examples list`). These only exist for tags that have been pushed; until a release is published, use one of the options below.
 * **From source.** `cargo build --release --locked` produces `target/release/spectra-sim`; `cargo run --release -- <command>` runs it directly. The commands below assume `spectra-sim` is on your `PATH`; otherwise substitute `cargo run --release --`.
-* **Python.** There is no `pip install spectra-sim` yet. Build the bindings from source with maturin, see [`bindings/python/README.md`](bindings/python/README.md).
+* **Python.** There is no `pip install spectra-sim` yet: publishing to PyPI needs a one-time setup described in [`docs/RELEASE.md`](docs/RELEASE.md). Build the bindings from source with maturin, see [`bindings/python/README.md`](bindings/python/README.md).
 
 ### First run
 

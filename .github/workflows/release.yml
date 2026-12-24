@@ -77,6 +77,36 @@ jobs:
       - run: cargo test --all-targets --all-features --locked
       - run: python3 -m unittest discover -s tools/tests -v
 
+  wheels:
+    needs: verify-tag
+    uses: ./.github/workflows/wheels.yml
+
+  report:
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@9d8ce8d04e0f46cc2c817f1369e4bd480df4ccc6 # 1.85.0
+        with:
+          toolchain: "1.85.0"
+      - name: Scientific validation report
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          cargo run --release --locked --example scientific_validation > report/scientific-validation.json
+          python3 tools/scientific_validation_check.py report/scientific-validation.json
+          cargo run --release --locked --example scientific_domain > report/scientific-domain.json
+          python3 tools/scientific_domain_check.py report/scientific-domain.json
+          cd report
+          for file in *.json; do sha256sum "$file" > "$file.sha256"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: report
+          path: report/*
+          if-no-files-found: error
+
   binaries:
     needs: verify-tag
     strategy:
@@ -266,7 +296,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
   release:
-    needs: [binaries, sidecar, docker]
+    needs: [binaries, sidecar, docker, wheels, report]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -282,11 +312,23 @@ jobs:
           pattern: "{binaries-*,sidecar}"
           merge-multiple: true
       - run: python3 tools/verify_release.py dist "$GITHUB_REF_NAME"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: python
+          pattern: "wheel-*"
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: report
+          path: report
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'dist/*'
+          subject-path: |
+            dist/*
+            python/*
+            report/*
       - name: List release assets
-        run: ls -l dist
+        run: ls -l dist python report
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           files: |
@@ -294,6 +336,31 @@ jobs:
             dist/*.zip
             dist/*.jar
             dist/*.sha256
+            python/*
+            report/*
           fail_on_unmatched_files: true
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+  # Publishing needs a PyPI "trusted publisher" for this workflow and the
+  # repository variable PYPI_PUBLISH set to "true"; see docs/RELEASE.md.
+  pypi:
+    needs: release
+    if: ${{ vars.PYPI_PUBLISH == 'true' && !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: python
+          pattern: "wheel-*"
+          merge-multiple: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check "twine>=6.1,<7"
+      - run: twine check --strict python/*
+      - run: twine upload --non-interactive python/*
