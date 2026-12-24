@@ -24,8 +24,11 @@
       <label><input id="online" type="checkbox"> Online background</label>
       <label class="file">Buildings (GeoJSON) <input id="buildings" type="file" accept=".geojson,.json"></label>
     </div>
-    <div id="map" aria-label="Scenario map"></div>
-    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. The background and buildings are shown only: they do not change the results.</p>
+    <div class="mapbox">
+      <div id="map" aria-label="Scenario map"></div>
+      <div id="legend" hidden></div>
+    </div>
+    <p class="hint">Drag an object to move it. Right-drag to rotate and tilt. The online background and a loaded GeoJSON file are shown only. Scenario buildings, drawn with a coverage, do enter the results.</p>
     <form id="inspector"></form>
   </section>
   <section class="right">

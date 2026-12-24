@@ -12,13 +12,19 @@ const KML_HIGH_DBM: f64 = -50.0;
 /// One row per point that has a value.
 pub fn coverage_csv(map: &CoverageMap) -> String {
     let mut out = String::from(
-        "latitude_deg,longitude_deg,east_m,north_m,best_emitter_id,received_power_dbm,snr_db,sinr_db\n",
+        "height_m,latitude_deg,longitude_deg,east_m,north_m,best_emitter_id,received_power_dbm,snr_db,sinr_db\n",
     );
-    for p in map.points.iter().flatten() {
+    let size = map.columns * map.rows;
+    for (height_m, p) in map
+        .points
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| p.as_ref().map(|p| (map.heights_m[i / size], p)))
+    {
         // Writing to a string cannot fail.
         let _ = writeln!(
             out,
-            "{:.8},{:.8},{},{},{},{:.3},{:.3},{:.3}",
+            "{height_m},{:.8},{:.8},{},{},{},{:.3},{:.3},{:.3}",
             p.latitude_deg,
             p.longitude_deg,
             p.position_enu_m.x,
@@ -63,52 +69,59 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// One coloured square per point, from -120 dBm (blue) to -50 dBm (red).
+/// One coloured square per point, from -120 dBm (blue) to -50 dBm (red), in
+/// one folder per height, each square at that height above the ground.
 pub fn coverage_kml(origin: &Origin, spec: &CoverageSpec, map: &CoverageMap) -> Result<String> {
     let mut out = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document>\n",
     );
     let half = 0.5 * spec.spacing_m;
-    for p in map.points.iter().flatten() {
-        let (x, y) = (p.position_enu_m.x, p.position_enu_m.y);
-        let mut ring = String::new();
-        for (dx, dy) in [
-            (-1.0, -1.0),
-            (1.0, -1.0),
-            (1.0, 1.0),
-            (-1.0, 1.0),
-            (-1.0, -1.0),
-        ] {
-            let (lon, lat) = corner(origin, x + dx * half, y + dy * half)?;
-            let _ = write!(ring, "{lon:.8},{lat:.8} ");
+    for (index, height_m) in map.heights_m.iter().enumerate() {
+        let _ = writeln!(out, "<Folder><name>{height_m} m above ground</name>");
+        for p in map.layer(index).unwrap_or_default().iter().flatten() {
+            let (x, y) = (p.position_enu_m.x, p.position_enu_m.y);
+            let mut ring = String::new();
+            for (dx, dy) in [
+                (-1.0, -1.0),
+                (1.0, -1.0),
+                (1.0, 1.0),
+                (-1.0, 1.0),
+                (-1.0, -1.0),
+            ] {
+                let (lon, lat) = corner(origin, x + dx * half, y + dy * half)?;
+                let _ = write!(ring, "{lon:.8},{lat:.8},{height_m} ");
+            }
+            let _ = writeln!(
+                out,
+                "<Placemark><name>{:.1} dBm</name><description>{} SNR {:.1} dB SINR {:.1} dB</description><Style><LineStyle><width>0</width></LineStyle><PolyStyle><color>{}</color></PolyStyle></Style><Polygon><altitudeMode>relativeToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>{}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>",
+                p.received_power_dbm,
+                escape(&p.best_emitter_id),
+                p.snr_db,
+                p.sinr_db,
+                kml_color(p.received_power_dbm),
+                ring.trim_end()
+            );
         }
-        let _ = writeln!(
-            out,
-            "<Placemark><name>{:.1} dBm</name><description>{} SNR {:.1} dB SINR {:.1} dB</description><Style><LineStyle><width>0</width></LineStyle><PolyStyle><color>{}</color></PolyStyle></Style><Polygon><outerBoundaryIs><LinearRing><coordinates>{}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>",
-            p.received_power_dbm,
-            escape(&p.best_emitter_id),
-            p.snr_db,
-            p.sinr_db,
-            kml_color(p.received_power_dbm),
-            ring.trim_end()
-        );
+        out.push_str("</Folder>\n");
     }
     out.push_str("</Document></kml>\n");
     Ok(out)
 }
 
-/// A GeoTIFF holding `value` of each point as 32-bit floats, `NaN` where there
-/// is none. Its reference system is a transverse Mercator projection of WGS 84
+/// A GeoTIFF holding `value` of each point of one height as 32-bit floats,
+/// `NaN` where there is none. Its reference system is a transverse Mercator projection of WGS 84
 /// centred on the scenario origin with unit scale, which matches the local
 /// East-North plane to a few centimetres within 10 km.
 pub fn coverage_geotiff(
     origin: &Origin,
     spec: &CoverageSpec,
     map: &CoverageMap,
+    layer: usize,
     value: impl Fn(&CoveragePoint) -> f64,
 ) -> Result<Vec<u8>> {
     let (columns, rows) = (map.columns, map.rows);
-    if map.points.len() != columns * rows || columns != spec.columns || rows != spec.rows {
+    let points = map.layer(layer).unwrap_or_default();
+    if points.len() != columns * rows || columns != spec.columns || rows != spec.rows {
         return Err(SimError::InvalidArgument(
             "coverage map does not match its grid".into(),
         ));
@@ -129,7 +142,7 @@ pub fn coverage_geotiff(
     let mut pixels = Vec::with_capacity(columns * rows * 4);
     for row in (0..rows).rev() {
         for column in 0..columns {
-            let v = map.points[row * columns + column]
+            let v = points[row * columns + column]
                 .as_ref()
                 .map_or(f32::NAN, |p| value(p) as f32);
             pixels.extend_from_slice(&v.to_le_bytes());

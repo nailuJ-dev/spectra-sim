@@ -182,7 +182,10 @@ fn run(body: &[u8]) -> Result<Value> {
     }
 
     if let Some(spec) = &scenario.coverage {
-        let points = spec.columns * spec.rows;
+        let points = spec
+            .columns
+            .saturating_mul(spec.rows)
+            .saturating_mul(spec.heights_m().len());
         if points > MAX_STUDIO_POINTS {
             return Err(SimError::DimensionLimit {
                 actual: points,

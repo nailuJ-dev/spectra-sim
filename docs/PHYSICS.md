@@ -84,7 +84,7 @@ A scene radar with a `detection` block applies cell-averaging CFAR to each dwell
 
 ## Coverage maps
 
-Each grid point is one link budget to the template receiver. The best server is the emitter with the highest received power P (dBm), then SNR = P - N and SINR = P - 10 log10(10^(N/10) + sum b_k 10^(P_k/10)), with N the thermal noise (dBm) in min(emitter bandwidth, sample rate) and b_k the share of the band of emitter k inside it (flat spectrum). With a terrain grid the antenna height is above the ground, corrected for the curvature of the Earth under the East-North plane.
+Each grid point is one link budget: to a copy of the template receiver moved there (emission coverage), or from the moved emitter to the fixed receiver (reception coverage). The best server is the emitter with the highest received power P (dBm), then SNR = P - N and SINR = P - 10 log10(10^(N/10) + sum b_k 10^(P_k/10)), with N the thermal noise (dBm) in min(emitter bandwidth, sample rate) and b_k the share of the band of emitter k inside it (flat spectrum). With a terrain grid the antenna height is above the ground, corrected for the curvature of the Earth under the East-North plane.
 
 ## 5G / OFDM ISAC
 
