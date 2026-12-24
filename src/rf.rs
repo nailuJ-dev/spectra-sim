@@ -166,10 +166,7 @@ pub fn simulate_iq(
             receiver.sample_rate_hz
         )));
     }
-    let gain_ratio = 10.0_f64.powf(receiver.iq_gain_imbalance_db / 20.0);
-    let gain_root = gain_ratio.sqrt();
-    let (half_sin, half_cos) = (0.5 * receiver.iq_phase_imbalance_deg.to_radians()).sin_cos();
-    let quant_max = ((1_u64 << (receiver.adc_bits - 1)) - 1) as f64;
+    let front_end = FrontEnd::new(receiver);
     let mut phase_noise = 0.0_f64;
     let mut samples = Vec::with_capacity(sample_count);
     let mut clipped = 0usize;
@@ -188,19 +185,7 @@ pub fn simulate_iq(
         value.re += rng.normal(0.0, noise_component_std)?;
         value.im += rng.normal(0.0, noise_component_std)?;
 
-        // Symmetric gain/quadrature skew. A phase-only defect must generate
-        // cross-coupling between I and Q; a scalar cos(phi) on Q is not enough.
-        let i_raw = gain_root * value.re.mul_add(half_cos, value.im * half_sin);
-        let q_raw = value.im.mul_add(half_cos, value.re * half_sin) / gain_root;
-        if i_raw.abs() >= 1.0 || q_raw.abs() >= 1.0 {
-            clipped += 1;
-        }
-        let i = quantize(i_raw, quant_max);
-        let q = quantize(q_raw, quant_max);
-        samples.push(IqSampleOut {
-            i: i as f32,
-            q: q as f32,
-        });
+        samples.push(front_end.sample(value, &mut clipped));
     }
     let clipped_sample_fraction = (clipped as f64 / sample_count as f64) as f32;
 
@@ -235,7 +220,7 @@ pub fn simulate_iq(
 
 /// Largest absolute baseband frequency of the carrier or of any subcarrier,
 /// after the Doppler and oscillator shift. Pulse edges are not counted.
-fn highest_frequency_hz(waveform: &Waveform, shift_hz: f64) -> f64 {
+pub(crate) fn highest_frequency_hz(waveform: &Waveform, shift_hz: f64) -> f64 {
     match waveform {
         Waveform::ContinuousTone { offset_hz } | Waveform::PulseTrain { offset_hz, .. } => {
             (offset_hz + shift_hz).abs()
@@ -247,7 +232,7 @@ fn highest_frequency_hz(waveform: &Waveform, shift_hz: f64) -> f64 {
     }
 }
 
-fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) -> Result<Complex64> {
+pub(crate) fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) -> Result<Complex64> {
     match waveform {
         Waveform::ContinuousTone { offset_hz } => Ok(Complex64::from_polar(
             1.0,
@@ -292,6 +277,41 @@ fn waveform_sample(waveform: &Waveform, t: f64, bandwidth_hz: f64) -> Result<Com
                     );
             }
             Ok(value.scale(1.0 / (*subcarriers as f64).sqrt()))
+        }
+    }
+}
+
+/// I/Q imbalance, clipping and quantization of the receiver.
+pub(crate) struct FrontEnd {
+    gain_root: f64,
+    half_sin: f64,
+    half_cos: f64,
+    quant_max: f64,
+}
+
+impl FrontEnd {
+    pub(crate) fn new(receiver: &Receiver) -> Self {
+        let (half_sin, half_cos) = (0.5 * receiver.iq_phase_imbalance_deg.to_radians()).sin_cos();
+        Self {
+            gain_root: 10.0_f64.powf(receiver.iq_gain_imbalance_db / 20.0).sqrt(),
+            half_sin,
+            half_cos,
+            quant_max: ((1_u64 << (receiver.adc_bits - 1)) - 1) as f64,
+        }
+    }
+
+    /// Digitizes one complex value and counts it if it reaches a rail.
+    pub(crate) fn sample(&self, value: Complex64, clipped: &mut usize) -> IqSampleOut {
+        // Symmetric gain/quadrature skew. A phase-only defect must generate
+        // cross-coupling between I and Q; a scalar cos(phi) on Q is not enough.
+        let i_raw = self.gain_root * value.re.mul_add(self.half_cos, value.im * self.half_sin);
+        let q_raw = value.im.mul_add(self.half_cos, value.re * self.half_sin) / self.gain_root;
+        if i_raw.abs() >= 1.0 || q_raw.abs() >= 1.0 {
+            *clipped += 1;
+        }
+        IqSampleOut {
+            i: quantize(i_raw, self.quant_max) as f32,
+            q: quantize(q_raw, self.quant_max) as f32,
         }
     }
 }

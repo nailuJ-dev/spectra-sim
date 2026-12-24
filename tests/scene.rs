@@ -1,8 +1,8 @@
 //! Time-stepped scenes checked against the single-link functions and by hand.
 
 use spectra_sim::{
-    run_scene, simulate_iq, thermal_noise_dbm, EntityKind, Scenario, Scene, Trajectory, Vec3,
-    Waypoint,
+    run_scene, simulate_iq, thermal_noise_dbm, EntityKind, Scenario, Scene, SceneCaptureSpec,
+    Trajectory, Vec3, Waveform, Waypoint,
 };
 
 fn example() -> Scenario {
@@ -33,6 +33,7 @@ fn waypoints_give_position_velocity_and_heading() {
             waypoints: vec![point(10.0, 0.0, 0.0), point(20.0, 100.0, 0.0)],
         }],
         radar: None,
+        capture: None,
     };
     let at = |t| scene.state_at(EntityKind::Target, "drone-01", initial, t);
     assert_eq!(at(0.0).position_enu_m.x, 0.0);
@@ -66,6 +67,7 @@ fn a_single_link_matches_the_capture_simulation() {
         step_s: 1.0,
         trajectories: Vec::new(),
         radar: None,
+        capture: None,
     });
     let link = &run_scene(&scenario).unwrap().steps[0].links[0];
     let capture = simulate_iq(
@@ -121,6 +123,82 @@ fn every_sensor_measures_every_target_at_every_step() {
     let range = (400.0f64 * 400.0 + 100.0 * 100.0 + 50.0 * 50.0).sqrt();
     close(run.steps[0].detections[0].truth.range_m, range, 1e-9);
     assert_eq!(run.manifest, run_scene(&example()).unwrap().manifest);
+}
+
+/// Two tones, no receiver defect, sampled for 4096 samples at 40 MHz.
+fn two_tones() -> Scenario {
+    let mut scenario = example();
+    scenario.targets.clear();
+    let receiver = &mut scenario.receivers[0];
+    receiver.adc_bits = 16;
+    receiver.oscillator_ppm = 0.0;
+    receiver.phase_noise_rad_std = 0.0;
+    receiver.iq_gain_imbalance_db = 0.0;
+    receiver.iq_phase_imbalance_deg = 0.0;
+    for emitter in &mut scenario.emitters {
+        emitter.waveform = Waveform::ContinuousTone { offset_hz: 0.0 };
+        emitter.bandwidth_hz = 1.0e6;
+    }
+    scenario.scene = Some(Scene {
+        duration_s: 0.0,
+        step_s: 1.0,
+        trajectories: Vec::new(),
+        radar: None,
+        capture: Some(SceneCaptureSpec {
+            receiver_id: "site-01".into(),
+            center_frequency_hz: 2.4385e9,
+            samples: 4096,
+        }),
+    });
+    scenario
+}
+
+#[test]
+fn a_capture_holds_each_emitter_at_its_frequency_and_relative_power() {
+    let run = run_scene(&two_tones()).unwrap();
+    let capture = run.steps[0].capture.as_ref().unwrap();
+    assert_eq!(capture.signals.len(), 2);
+    let rate = capture.iq.sample_rate_hz;
+    // Power of the sample sequence at one baseband frequency.
+    let power_at = |frequency_hz: f64| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (n, v) in capture.iq.samples.iter().enumerate() {
+            let phase = -std::f64::consts::TAU * frequency_hz * n as f64 / rate;
+            let (sin, cos) = phase.sin_cos();
+            re += f64::from(v.i) * cos - f64::from(v.q) * sin;
+            im += f64::from(v.i) * sin + f64::from(v.q) * cos;
+        }
+        (re * re + im * im) / (capture.iq.samples.len() as f64).powi(2)
+    };
+    let [a, b] = [&capture.signals[0], &capture.signals[1]];
+    close(a.frequency_offset_hz, 1.5e6, 1e-6);
+    close(b.frequency_offset_hz, -1.5e6, 1e-6);
+    let measured_db = 10.0 * (power_at(a.frequency_offset_hz) / power_at(-1.5e6)).log10();
+    close(
+        measured_db,
+        a.received_power_dbm - b.received_power_dbm,
+        0.3,
+    );
+    // The AGC keeps the total at the target RMS.
+    let mean = capture
+        .iq
+        .samples
+        .iter()
+        .map(|v| f64::from(v.i * v.i + v.q * v.q))
+        .sum::<f64>()
+        / 4096.0;
+    close(mean.sqrt(), 0.25, 0.01);
+}
+
+#[test]
+fn emitters_outside_the_captured_band_are_left_out() {
+    let mut scenario = two_tones();
+    scenario.emitters[1].center_frequency_hz = 5.8e9;
+    let run = run_scene(&scenario).unwrap();
+    assert_eq!(run.steps[0].capture.as_ref().unwrap().signals.len(), 1);
+    // A carrier beyond the Nyquist limit with a band that still reaches inside.
+    scenario.emitters[1].center_frequency_hz = 2.4385e9 + 20.2e6;
+    assert!(run_scene(&scenario).is_err());
 }
 
 #[test]

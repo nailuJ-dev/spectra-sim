@@ -12,6 +12,8 @@ use crate::cli::examples;
 /// Largest capture the studio generates, to keep the page responsive.
 const MAX_STUDIO_SAMPLES: usize = 1 << 20;
 const FFT_LEN: usize = 256;
+/// Longest scene for which a spectrum is drawn at every step.
+const MAX_STUDIO_SPECTRA: usize = 200;
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
 const APP_JS: &str = include_str!("ui/app.js");
@@ -166,8 +168,22 @@ fn run(body: &[u8]) -> Result<Value> {
 
     if scenario.scene.is_some() {
         let run = run_scene(&scenario)?;
+        let mut steps = run.steps;
+        // The page gets a spectrum plot of each snapshot instead of its samples.
+        let with_plots = steps.len() <= MAX_STUDIO_SPECTRA;
+        let mut spectra = Vec::new();
+        for step in &mut steps {
+            if let Some(capture) = &mut step.capture {
+                let fft = FFT_LEN.min((capture.iq.samples.len() + 1).next_power_of_two() / 2);
+                if with_plots && fft >= 2 {
+                    spectra.push(spectrum_svg(&capture.iq, fft)?);
+                }
+                capture.iq.samples.clear();
+            }
+        }
         out["scene"] = json!({
-            "steps": run.steps,
+            "steps": steps,
+            "spectra": spectra,
             "output_sha256": run.manifest.output_sha256,
         });
     }

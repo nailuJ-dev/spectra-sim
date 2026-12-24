@@ -111,6 +111,8 @@ spectra-sim scene scene.json --out out/scene
 * `trajectories` give waypoints (`t_s`, `position_enu_m`) for an `emitter`, `receiver` or `target`, joined by straight segments at constant speed. A moving object turns its heading along its track. Objects without a trajectory keep their initial velocity.
 * Each step holds one link per emitter and receiver: received power, SNR, SINR, Doppler and delay. The interference of the other emitters adds in linear power, in proportion to the part of their band that falls in the wanted band (flat spectrum assumed).
 * `radar` lists the receivers that also act as monostatic radars. Each measures every target: noise-free `truth` and one simulated dwell in `measured`. No detection threshold is applied yet.
+* `capture` (`receiver_id`, `center_frequency_hz`, `samples`) takes an I/Q snapshot at every step holding every emitter of the band, at its own frequency and power, plus thermal noise. Emitters fully outside the band are left out, and one that crosses its edge is rejected. Snapshots are independent of each other. The samples are in `scene.json`.
+* Spectra Studio plays a scene: objects move on the map, with the tables and the spectrum of each step.
 * Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step.
 
 ### Terrain and sensing targets in scenarios

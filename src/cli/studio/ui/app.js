@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id);
 let scenario = null;
 let selected = null; // {group, index}
+let playback = null; // entity states of the scene step shown on the map
 let map = null;
 
 const GROUPS = [
@@ -39,8 +40,11 @@ function mapScene() {
     origin: Number.isFinite(scenario?.origin?.latitude_deg) &&
             Number.isFinite(scenario?.origin?.longitude_deg) ? scenario.origin : null,
     objects: objects().map(({ group, index, item }) => {
-      const p = item.state.position_enu_m;
-      const v = item.state.velocity_enu_mps;
+      const moved = playback?.find(
+        (e) => e.kind === group.key.slice(0, -1) && e.id === item.id);
+      const state = moved ? moved.state : item.state;
+      const p = state.position_enu_m;
+      const v = state.velocity_enu_mps;
       return {
         key: { group: group.key, index },
         position: [p.x, p.y, Number.isFinite(p.z) ? p.z : 0],
@@ -101,6 +105,7 @@ function inspect() {
     input.addEventListener("change", () => {
       if (input.value === "" || !Number.isFinite(input.valueAsNumber)) return;
       assign(item, path, input.valueAsNumber);
+      playback = null;
       writeJson();
       draw();
     });
@@ -116,6 +121,7 @@ function writeJson() {
 function load(text) {
   scenario = JSON.parse(text);
   selected = null;
+  playback = null;
   writeJson();
   draw(true);
   inspect();
@@ -195,7 +201,26 @@ function showScene(out, scene) {
   slider.value = 0;
   label.append(time, slider);
   const view = element("div");
+  const play = element("button", "Play");
+  play.type = "button";
+  let timer = null;
+  play.addEventListener("click", () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+      play.textContent = "Play";
+      return;
+    }
+    play.textContent = "Pause";
+    timer = setInterval(() => {
+      if (!slider.isConnected) return clearInterval(timer);
+      slider.value = (Number(slider.value) + 1) % scene.steps.length;
+      render();
+    }, 500);
+  });
   const render = () => {
+    playback = scene.steps[Number(slider.value)].entities;
+    draw();
     const step = scene.steps[Number(slider.value)];
     time.textContent = `Time ${format(step.t_s)} s `;
     view.replaceChildren(
@@ -207,10 +232,17 @@ function showScene(out, scene) {
       table(["Sensor", "Target", "Range (m)", "Azimuth (deg)", "Radial velocity (m/s)", "SNR (dB)"],
         step.detections.map((d) => [d.sensor_id, d.target_id, d.measured.range_m,
           d.measured.azimuth_deg, d.measured.radial_velocity_mps, d.measured.snr_db])));
+    const spectrum = scene.spectra[Number(slider.value)];
+    if (spectrum) {
+      const image = element("img", undefined, "plot");
+      image.alt = "Spectrum of the received samples";
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(spectrum)}`;
+      view.prepend(element("h2", "Spectrum"), image);
+    }
   };
   slider.addEventListener("input", render);
   render();
-  out.append(label, view, element("p", "Scene SHA-256"), element("code", scene.output_sha256));
+  out.append(label, play, view, element("p", "Scene SHA-256"), element("code", scene.output_sha256));
 }
 
 function showValidity(validity) {
@@ -265,6 +297,7 @@ async function loadExample(name) {
 $("json").addEventListener("change", () => {
   try {
     scenario = JSON.parse($("json").value);
+    playback = null;
     draw();
     inspect();
     setStatus("");
@@ -307,6 +340,7 @@ function startMap() {
     },
     onMove(key, east, north) {
       selected = key;
+      playback = null;
       const position = scenario[key.group][key.index].state.position_enu_m;
       position.x = Math.round(east * 10) / 10;
       position.y = Math.round(north * 10) / 10;
