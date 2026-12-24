@@ -22,6 +22,7 @@ pub struct CfarSpec {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct DetectionOutcome {
     pub detected: bool,
     /// SNR of this dwell after coherent integration.

@@ -22,13 +22,7 @@ fn a_point_equals_the_isolated_link_budget() {
     // The same link computed as a scene with the receiver at that position.
     scenario.coverage = None;
     scenario.receivers[0].state.position_enu_m = point.position_enu_m;
-    scenario.scene = Some(Scene {
-        duration_s: 0.0,
-        step_s: 1.0,
-        trajectories: Vec::new(),
-        radar: None,
-        capture: None,
-    });
+    scenario.scene = Some(Scene::new(0.0, 1.0));
     let links = &run_scene(&scenario).unwrap().steps[0].links;
     let best = links
         .iter()
@@ -170,13 +164,7 @@ fn layers_and_reception_coverage_equal_single_links() {
         .position(|e| e.id == moved)
         .unwrap();
     scenario.emitters[index].state.position_enu_m = point.position_enu_m;
-    scenario.scene = Some(Scene {
-        duration_s: 0.0,
-        step_s: 1.0,
-        trajectories: Vec::new(),
-        radar: None,
-        capture: None,
-    });
+    scenario.scene = Some(Scene::new(0.0, 1.0));
     let links = &run_scene(&scenario).unwrap().steps[0].links;
     let link = links
         .iter()

@@ -36,12 +36,12 @@ No token or password is stored: PyPI trusts the workflow identity.
 ```bash
 git switch main
 git pull
-git tag v0.8.0
-git push origin v0.8.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 A published version cannot be replaced on PyPI. To fix a release, publish a new
-version. A tag with a suffix (`v0.8.0-rc.1`) makes a GitHub pre-release and is
+version. A tag with a suffix (`v1.0.0-rc.1`) makes a GitHub pre-release and is
 never uploaded to PyPI.
 
 ## Checking a download

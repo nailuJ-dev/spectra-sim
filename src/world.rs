@@ -63,6 +63,7 @@ impl Antenna {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Waveform {
     ContinuousTone {
         offset_hz: f64,
@@ -153,6 +154,7 @@ impl Waveform {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Emitter {
     pub id: String,
     pub center_frequency_hz: f64,
@@ -178,6 +180,7 @@ impl Emitter {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Receiver {
     pub id: String,
     pub sample_rate_hz: f64,
@@ -229,6 +232,7 @@ impl Receiver {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum TargetKind {
     Drone,
     Bird,
@@ -267,6 +271,7 @@ impl CooperativeIdentity {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Target {
     pub id: String,
     pub kind: TargetKind,
@@ -372,6 +377,7 @@ impl Environment {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PropagationModel {
     FreeSpace,
     TwoRay,
@@ -604,6 +610,7 @@ impl Origin {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SigintJob {
     pub emitter_id: String,
     pub receiver_id: String,
@@ -613,6 +620,7 @@ pub struct SigintJob {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CuasJob {
     pub sensor_id: String,
     pub target_id: String,
@@ -623,6 +631,7 @@ pub struct CuasJob {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Scenario {
     pub schema_version: String,
     pub seed: u64,

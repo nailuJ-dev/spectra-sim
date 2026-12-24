@@ -38,6 +38,7 @@ const CAPTURE_RNG_DOMAIN: u64 = 0x5343_454E_4341_5054;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Scene {
     pub duration_s: f64,
     pub step_s: f64,
@@ -55,12 +56,48 @@ pub struct Scene {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneCaptureSpec {
     pub receiver_id: String,
     /// Tuning frequency of the receiver.
     pub center_frequency_hz: f64,
     /// Complex samples per step, at the sample rate of the receiver.
     pub samples: usize,
+}
+
+impl Scene {
+    /// A scene of `duration_s` seconds in steps of `step_s`, without
+    /// trajectories, radar or capture.
+    pub fn new(duration_s: f64, step_s: f64) -> Self {
+        Self {
+            duration_s,
+            step_s,
+            trajectories: Vec::new(),
+            radar: None,
+            capture: None,
+        }
+    }
+}
+
+impl SceneCaptureSpec {
+    pub fn new(receiver_id: impl Into<String>, center_frequency_hz: f64, samples: usize) -> Self {
+        Self {
+            receiver_id: receiver_id.into(),
+            center_frequency_hz,
+            samples,
+        }
+    }
+}
+
+impl SceneRadar {
+    /// Radar receivers, without a detector.
+    pub fn new(sensor_ids: Vec<String>, config: RadarConfig) -> Self {
+        Self {
+            sensor_ids,
+            config,
+            detection: None,
+        }
+    }
 }
 
 /// One emitter inside an I/Q snapshot.
@@ -77,6 +114,7 @@ pub struct CaptureSignal {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneCapture {
     pub iq: IqCaptureOut,
     /// Emitters present in the samples. Those fully outside the captured band
@@ -90,6 +128,7 @@ pub struct SceneCapture {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EntityKind {
     Emitter,
     Receiver,
@@ -119,6 +158,7 @@ pub struct Waypoint {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneRadar {
     pub sensor_ids: Vec<String>,
     pub config: RadarConfig,
@@ -130,6 +170,7 @@ pub struct SceneRadar {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneLink {
     pub emitter_id: String,
     pub receiver_id: String,
@@ -146,6 +187,7 @@ pub struct SceneLink {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneDetection {
     pub sensor_id: String,
     pub target_id: String,
@@ -170,6 +212,7 @@ pub struct EntityState {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneStep {
     pub t_s: f64,
     pub entities: Vec<EntityState>,
@@ -182,6 +225,7 @@ pub struct SceneStep {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SceneRun {
     pub steps: Vec<SceneStep>,
     pub manifest: ReplayManifest,

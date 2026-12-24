@@ -30,6 +30,7 @@ pub enum ValiditySeverity {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ValidityIssue {
     pub component: String,
     pub message: String,
@@ -109,6 +110,7 @@ impl ModelMetadata {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[non_exhaustive]
 pub struct ValidityLedger {
     models: Vec<ModelMetadata>,
     issues: Vec<ValidityIssue>,

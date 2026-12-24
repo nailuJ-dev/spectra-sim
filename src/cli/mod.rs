@@ -331,6 +331,8 @@ pub fn exit_code(error: &SimError) -> i32 {
         | SimError::NonFinite
         | SimError::Json(_) => 2,
         SimError::Io(_) => 3,
+        // A kind of error added after this command line was written.
+        _ => 1,
     }
 }
 

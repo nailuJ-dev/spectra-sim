@@ -21,6 +21,7 @@ const MAX_UPPER_HEIGHTS: usize = 15;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CoverageSpec {
     /// Emission coverage: receiver whose antenna, orientation, noise figure
     /// and sample rate are used at every point. Reception coverage: the fixed
@@ -48,6 +49,7 @@ pub struct CoverageSpec {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CoveragePoint {
     pub position_enu_m: Vec3,
     pub latitude_deg: f64,
@@ -67,6 +69,7 @@ pub struct CoveragePoint {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CoverageMap {
     pub columns: usize,
     pub rows: usize,
