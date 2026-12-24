@@ -1,5 +1,8 @@
 ## 1.0.0 (unreleased)
 
+### Rust API
+- `simulate_iq_with_baseband` lets a caller change the emitter's complex baseband, for example to model a transmitter, before the channel and the receiver. `simulate_iq` gives the same samples as before.
+
 Includes the 0.7.0 and 0.8.0 entries below, which were not published.
 
 ### Changed

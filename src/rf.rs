@@ -78,6 +78,7 @@ pub(crate) fn link_gains_dbi(emitter: &Emitter, receiver: &Receiver) -> Result<(
     Ok((tx, rx))
 }
 
+/// Simulates one I/Q capture of an emitter seen by a receiver.
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_iq(
     emitter: &Emitter,
@@ -87,6 +88,42 @@ pub fn simulate_iq(
     timestamp_ms: u64,
     sample_count: usize,
     seed: u64,
+) -> Result<SigintSimulation> {
+    simulate_iq_with_baseband(
+        emitter,
+        receiver,
+        environment,
+        propagation,
+        timestamp_ms,
+        sample_count,
+        seed,
+        |_| Ok(()),
+    )
+}
+
+/// Same as [`simulate_iq`], with a caller-supplied change of the emitter's
+/// complex baseband before transmission.
+///
+/// `transform` receives the `sample_count` samples of the waveform, taken at the
+/// receiver sample rate and not scaled, before the channel, the receiver noise
+/// and the receiver front end. It is meant to model the transmitter. The result
+/// is scaled to the received power of the link budget, so a constant gain
+/// applied by `transform` has no effect: the emitter power stays `tx_power_dbm`.
+/// The Nyquist check covers the declared waveform only: content that
+/// `transform` moves beyond half the sample rate aliases.
+///
+/// An error returned by `transform` is returned unchanged. A non-finite sample
+/// or a signal without measurable power is rejected.
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_iq_with_baseband(
+    emitter: &Emitter,
+    receiver: &Receiver,
+    environment: Environment,
+    propagation: PropagationModel,
+    timestamp_ms: u64,
+    sample_count: usize,
+    seed: u64,
+    transform: impl FnOnce(&mut [Complex64]) -> Result<()>,
 ) -> Result<SigintSimulation> {
     emitter.validate()?;
     receiver.validate()?;
@@ -139,9 +176,11 @@ pub fn simulate_iq(
     let mut mean_power = 0.0_f64;
     for index in 0..sample_count {
         let t = index as f64 / receiver.sample_rate_hz;
-        let base = waveform_sample(&emitter.waveform, t, emitter.bandwidth_hz)?;
-        mean_power += base.magnitude_squared();
-        envelope.push(base);
+        envelope.push(waveform_sample(&emitter.waveform, t, emitter.bandwidth_hz)?);
+    }
+    transform(&mut envelope)?;
+    for value in &envelope {
+        mean_power += value.magnitude_squared();
     }
     mean_power /= sample_count as f64;
     if !mean_power.is_finite() {
