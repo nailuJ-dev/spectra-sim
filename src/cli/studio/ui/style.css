@@ -12,8 +12,8 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 #status { color:var(--muted); }
 #status.error { color:#c0392b; }
 main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; padding:16px; }
-@media (max-width: 900px) { main { grid-template-columns:minmax(0,1fr); } }
 section { min-width:0; }
+.left { position:sticky; top:16px; align-self:start; max-height:calc(100vh - 32px); overflow-y:auto; }
 canvas { width:100%; height:460px; background:var(--panel); border:1px solid var(--line); border-radius:8px; touch-action:none; }
 .hint { color:var(--muted); margin:6px 0; }
 #inspector { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
@@ -31,3 +31,7 @@ th, td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:left; 
 td.num { font-variant-numeric:tabular-nums; }
 img.plot { display:block; max-width:100%; height:auto; background:#fff; border-radius:8px; margin-bottom:12px; }
 code { overflow-wrap:anywhere; }
+@media (max-width: 900px) {
+  main { grid-template-columns:minmax(0,1fr); }
+  .left { position:static; max-height:none; overflow-y:visible; }
+}
