@@ -5,6 +5,7 @@ Includes the 0.7.0 and 0.8.0 entries below, which were not published.
 ### Changed
 - Interface freeze, described in `docs/STABILITY.md`. For Rust code: the public scenario and result structs and the enums that may grow are `#[non_exhaustive]`. Read scenarios from JSON, or use `Scene::new`, `SceneRadar::new`, `SceneCaptureSpec::new` and `Building::new`, and add a wildcard arm when matching.
 - The compatibility check in CI now rejects any breaking change of the Rust API.
+- The documentation site has a home page; the documentation moved to `docs/documentation.html`.
 
 ## 0.8.0 (not published)
 

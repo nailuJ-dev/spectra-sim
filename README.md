@@ -2,6 +2,8 @@
 
 **Physics-based RF sensing simulation for terrestrial, maritime, underwater and space environments.**
 
+[Website](https://nailuj-dev.github.io/spectra-sim/) and [documentation](https://nailuj-dev.github.io/spectra-sim/documentation.html).
+
 `spectra-sim` is an open-source simulation framework for generating realistic RF, radar and sensing scenarios.
 
 The project is designed for engineers and researchers working on wireless systems, RF machine learning, radar, SIGINT, 5G/ISAC, satellite communications and electromagnetic sensing.

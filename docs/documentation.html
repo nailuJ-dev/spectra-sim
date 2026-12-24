@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spectra-sim documentation</title>
+<meta name="description" content="Documentation for spectra-sim, a deterministic RF, radar, ISAC and space-link simulator.">
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f4f6f8; --text: #17202a; --muted: #55636f;
+    --border: #d8dee4; --accent: #0b63b6; --code: #f1f3f5; --warn: #fff6e0; --warn-border: #d9a520;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141a; --panel: #151c24; --text: #e4e9ee; --muted: #9aa8b5;
+      --border: #2a3541; --accent: #63b0f4; --code: #1b242e; --warn: #2b2412; --warn-border: #a87f17;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  nav { position: fixed; inset: 0 auto 0 0; width: 250px; overflow-y: auto; padding: 24px 20px; background: var(--panel); border-right: 1px solid var(--border); }
+  nav strong { display: block; font-size: 1.15rem; margin-bottom: 12px; }
+  nav strong a { display: inline; font-size: inherit; }
+  nav ol { list-style: none; margin: 0; padding: 0; }
+  nav li { margin: 2px 0; }
+  nav a { display: block; padding: 3px 0; text-decoration: none; color: var(--text); font-size: .93rem; }
+  nav a:hover, nav a:focus { color: var(--accent); text-decoration: underline; }
+  main { margin-left: 250px; padding: 32px 40px 80px; max-width: 1040px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; }
+  h2 { margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 1.45rem; }
+  h3 { margin: 28px 0 8px; font-size: 1.1rem; }
+  .lead { color: var(--muted); font-size: 1.05rem; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  pre { background: var(--code); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  pre.eq { border-left: 4px solid var(--accent); }
+  .table { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .93rem; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .note { background: var(--warn); border-left: 4px solid var(--warn-border); padding: 10px 14px; border-radius: 4px; }
+  footer { margin-top: 56px; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--border); padding-top: 16px; }
+  @media (max-width: 800px) {
+    nav { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    nav ol { columns: 2; }
+    main { margin-left: 0; padding: 24px 18px 60px; }
+  }
+  @media print { nav { display: none; } main { margin: 0; max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<nav aria-label="Table of contents">
+  <strong><a href="index.html">spectra-sim</a></strong>
+  <ol>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#install">Installation</a></li>
+    <li><a href="#quickstart">Quickstart</a></li>
+    <li><a href="#cli">Command line</a></li>
+    <li><a href="#conventions">Units and conventions</a></li>
+    <li><a href="#scenario">Scenario file</a></li>
+    <li><a href="#outputs">Output files</a></li>
+    <li><a href="#rf">RF link and receiver</a></li>
+    <li><a href="#radar">Radar and ISAC</a></li>
+    <li><a href="#antennas">Antennas</a></li>
+    <li><a href="#media">Water and layered media</a></li>
+    <li><a href="#space">Satellite passes</a></li>
+    <li><a href="#earthspace">Earth-space library</a></li>
+    <li><a href="#determinism">Determinism and replay</a></li>
+    <li><a href="#python">Python</a></li>
+    <li><a href="#rust">Rust library</a></li>
+    <li><a href="#adapters">External tools</a></li>
+    <li><a href="#validity">Validity and limits</a></li>
+    <li><a href="#reference">Further reading</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="overview">
+<h1>spectra-sim documentation</h1>
+<p class="lead">A deterministic, physics-based simulator for RF sensing: I/Q captures, radar and ISAC measurements and detection, scenes that move over time, coverage maps over terrain and buildings, micro-Doppler signals, propagation through water and layered media, and satellite pass prediction.</p>
+<p>The simulation core is written in Rust. It is driven from a command line, from Python bindings or as a Rust library. The same input and seed produce the same output on the same build.</p>
+<p>This page describes version 1.0.0. The <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a> lists what changed, and <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/STABILITY.md">stability</a> says which interfaces later 1.x versions keep.</p>
+<p class="note">All data produced by spectra-sim is synthetic. No model has been calibrated against field measurements, so results do not establish real-world detection or classification performance.</p>
+</section>
+
+<section id="install">
+<h2>Installation</h2>
+<p>You need Git and Rust 1.85 (the repository pins the toolchain in <code>rust-toolchain.toml</code>, so <code>rustup</code> selects it automatically).</p>
+<pre><code>git clone https://github.com/nailuJ-dev/spectra-sim.git
+cd spectra-sim
+cargo build --release --locked</code></pre>
+<p>The binary is <code>target/release/spectra-sim</code>. The commands on this page assume it is on your <code>PATH</code>; otherwise replace <code>spectra-sim</code> with <code>cargo run --release --</code>.</p>
+<p>Tagged releases, when published, attach binaries, Python wheels and validation reports to the GitHub Release with signed build provenance, and publish a container image (see <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/RELEASE.md">publishing a release</a>). See <a href="https://github.com/nailuJ-dev/spectra-sim/releases">Releases</a>. The Python package is not on PyPI (see <a href="#python">Python</a>).</p>
+</section>
+
+<section id="quickstart">
+<h2>Quickstart</h2>
+<pre><code>spectra-sim examples list
+spectra-sim examples show sigint_urban &gt; sigint_urban.json
+spectra-sim validate sigint_urban.json
+
+spectra-sim sigint sigint_urban.json --out out --also npy,sigmf
+spectra-sim plot out/iq_capture.json --out out/plots
+spectra-sim replay sigint_urban.json out/replay_manifest.json --kind sigint
+
+spectra-sim examples show cuas_drone_isac &gt; cuas_drone_isac.json
+spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
+<div class="table"><table>
+<thead><tr><th>Embedded example</th><th>Content</th></tr></thead>
+<tbody>
+<tr><td><code>sigint_urban</code></td><td>Pulse train at 915 MHz, Rician channel</td></tr>
+<tr><td><code>sigint_ofdm</code></td><td>OFDM-like multicarrier signal</td></tr>
+<tr><td><code>cuas_drone_isac</code></td><td>Drone seen by a radar and an OFDM ISAC configuration</td></tr>
+<tr><td><code>cuas_bird</code>, <code>cuas_aircraft_adsb</code>, <code>cuas_ship_ais</code></td><td>Other target classes, including cooperative identities</td></tr>
+<tr><td><code>cuas_directional_radar</code></td><td>Radar with directional antenna patterns</td></tr>
+<tr><td><code>sigint_ofdm_qam</code></td><td>CP-OFDM with QAM data</td></tr>
+<tr><td><code>cuas_uav_terrain</code>, <code>cuas_uav_urban</code></td><td>Small UAV behind a ridge (ITM), or among buildings</td></tr>
+<tr><td><code>scene_two_drones</code></td><td>Moving objects, detector and I/Q snapshots</td></tr>
+<tr><td><code>coverage_urban</code>, <code>coverage_reception</code>, <code>coverage_terrain</code></td><td>Emission and reception coverage, with buildings and a ridge</td></tr>
+<tr><td><code>micro_doppler_quadcopter</code>, <code>micro_doppler_bird</code></td><td>Configs for <code>micro-doppler</code></td></tr>
+<tr><td><code>randomization</code></td><td>A randomization config, not a scenario</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="cli">
+<h2>Command line</h2>
+<div class="table"><table>
+<thead><tr><th>Command</th><th>Purpose</th><th>Main options (default)</th></tr></thead>
+<tbody>
+<tr><td><code>sigint &lt;scenario&gt;</code></td><td>Generate an I/Q capture, truth and manifest</td><td><code>--out</code> (<code>artifacts/sigint</code>), <code>--also npy,sigmf</code></td></tr>
+<tr><td><code>cuas &lt;scenario&gt;</code></td><td>Radar and ISAC measurement of one target</td><td><code>--out</code> (<code>artifacts/cuas</code>)</td></tr>
+<tr><td><code>scene &lt;scenario&gt;</code></td><td>Links and radar measurements of moving objects at every time step</td><td><code>--out</code> (<code>artifacts/scene</code>)</td></tr>
+<tr><td><code>validate &lt;scenario&gt;</code></td><td>Check a scenario without simulating</td><td><code>--json</code></td></tr>
+<tr><td><code>randomize &lt;scenario&gt; &lt;config&gt;</code></td><td>Write a randomized copy of a scenario</td><td><code>--seed</code> (scenario seed), <code>--out</code> (<code>artifacts/randomized_scenario.json</code>)</td></tr>
+<tr><td><code>sweep &lt;scenario&gt;</code></td><td>Monte Carlo batch over seeds</td><td><code>--kind sigint|cuas|scene</code>, <code>--seeds A..B</code>, <code>--randomization</code>, <code>--jobs</code>, <code>--out</code> (<code>artifacts/sweep</code>), <code>--force</code></td></tr>
+<tr><td><code>replay &lt;scenario&gt; &lt;manifest&gt;</code></td><td>Re-run and compare with a manifest</td><td><code>--kind sigint|cuas|scene</code></td></tr>
+<tr><td><code>plot &lt;capture&gt;</code></td><td>Constellation, spectrum and spectrogram SVG</td><td><code>--out</code> (<code>artifacts/plots</code>), <code>--fft</code> (256, a power of two)</td></tr>
+<tr><td><code>space-pass &lt;config&gt;</code></td><td>Satellite pass prediction</td><td><code>--out</code> (<code>artifacts/space-pass</code>), <code>--eop-predictions</code></td></tr>
+<tr><td><code>examples list|show</code></td><td>Embedded example files</td><td></td></tr>
+<tr><td><code>ber</code></td><td>OFDM bit error rates in white noise, measured and exact</td><td><code>--out</code> (<code>artifacts/ber</code>), <code>--max-eb-n0-db</code> (16), <code>--bits</code> (200,000), <code>--seed</code> (1)</td></tr>
+<tr><td><code>coverage &lt;scenario&gt;</code></td><td>Coverage map of the <code>coverage</code> block</td><td><code>--out</code> (<code>artifacts/coverage</code>)</td></tr>
+<tr><td><code>micro-doppler &lt;config&gt;</code></td><td>Echo of a rotor drone or a bird over one dwell</td><td><code>--out</code> (<code>artifacts/micro-doppler</code>)</td></tr>
+<tr><td><code>import-tracks &lt;csv&gt;</code></td><td>Recorded ADS-B or Remote ID positions to a scene scenario</td><td><code>--scenario</code>, <code>--source adsb|remote-id</code>, <code>--template</code>, <code>--out</code> (<code>artifacts/tracks.json</code>)</td></tr>
+<tr><td><code>import-buildings &lt;geojson&gt;</code></td><td>Building footprints into a scenario</td><td><code>--scenario</code>, <code>--default-height</code> (6 m), <code>--material</code>, <code>--out</code> (<code>artifacts/obstacles.json</code>)</td></tr>
+<tr><td><code>import-terrain &lt;asc&gt;</code></td><td>Ground heights into a scenario</td><td><code>--scenario</code>, <code>--spacing</code> (30 m), <code>--out</code> (<code>artifacts/obstacles.json</code>)</td></tr>
+<tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
+<tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
+</tbody>
+</table></div>
+<h3>Spectra Studio</h3>
+<p><code>studio</code> serves <code>http://127.0.0.1:8787</code> on the loopback interface only. It loads an example or a scenario file, edits its JSON, lets you drag objects on the map, runs the scenario and saves it. Its map (MapLibre GL JS, WebGL 2) has a plan and a 3D view.</p>
+<ul>
+<li>Results: constellation, spectrum, spectrogram and reassigned spectrogram of a capture; radar measurement next to the truth; scenes played step by step on the map; coverage drawn on the map as a layer and, in 3D, as a volume; the validity report.</li>
+<li>Obstacles: a GeoJSON file of buildings is added to the scenario. <b>Use map obstacles</b> adds the buildings and relief of the background around the objects and the coverage grid. The map legend says which obstacles the coverage counts.</li>
+<li>With <b>Online background</b> ticked, the browser loads streets and buildings from OpenFreeMap and relief from Terrain Tiles, so those services see the area viewed; untick it for sensitive locations or offline use.</li>
+<li>Studio runs are limited to 1,048,576 samples and request bodies to 1 MiB.</li>
+</ul>
+<p><code>--seeds</code> is a half-open range of at most 100,000 seeds: <code>0..16</code> runs seeds 0 to 15.</p>
+<div class="table"><table>
+<thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Success (<code>replay</code> prints <code>MATCH</code>)</td></tr>
+<tr><td>2</td><td>Invalid input or usage, or replay mismatch</td></tr>
+<tr><td>3</td><td>A file cannot be read, created or written</td></tr>
+</tbody>
+</table></div>
+<p>JSON input files are limited to 32 MiB.</p>
+</section>
+
+<section id="conventions">
+<h2>Units and conventions</h2>
+<p>Field names carry their unit: <code>_hz</code>, <code>_m</code>, <code>_mps</code> (m/s), <code>_s</code>, <code>_ms</code>, <code>_k</code> (kelvin), <code>_deg</code>, <code>_dbm</code>, <code>_dbi</code>, <code>_db</code>.</p>
+<ul>
+<li><b>Local frame.</b> Scenario positions and velocities are East-North-Up (ENU) metres and m/s relative to <code>origin</code>: x is East, y is North, z is Up.</li>
+<li><b>Azimuth</b> is measured clockwise from North; <b>elevation</b> upward from the horizontal.</li>
+<li><b>Radial velocity</b> is positive when the range increases. <b>Doppler shift</b> is positive when the range decreases.</li>
+<li><b>Attitude.</b> Yaw is the heading clockwise from North, pitch is positive nose-up, roll is positive right side down. Antenna boresight is the forward body axis.</li>
+<li><b>Complex convention.</b> Fields vary as exp(+jωt). A lossy dielectric is ε<sub>r</sub> = ε′ − jε″ with ε″ ≥ 0.</li>
+<li><b>Constants.</b> c = 299,792,458 m/s; k = 1.380649×10<sup>−23</sup> J/K; ε<sub>0</sub> = 8.8541878128×10<sup>−12</sup> F/m; μ<sub>0</sub> = 1.25663706212×10<sup>−6</sup> H/m.</li>
+<li><b>Decibels.</b> dB are power ratios (10 log<sub>10</sub>), except field amplitude ratios, which use 20 log<sub>10</sub>.</li>
+</ul>
+</section>
+
+<section id="scenario">
+<h2>Scenario file</h2>
+<p>A scenario is one JSON object with <code>"schema_version": "spectra-sim-scenario-v1"</code>. Scenario entity objects reject unknown fields. The full machine-readable definition is printed by <code>spectra-sim schema scenario</code>.</p>
+<div class="table"><table>
+<thead><tr><th>Field</th><th>Content</th></tr></thead>
+<tbody>
+<tr><td><code>seed</code></td><td>Unsigned integer driving every random draw</td></tr>
+<tr><td><code>timestamp_ms</code></td><td>Simulation time stamp</td></tr>
+<tr><td><code>origin</code></td><td><code>latitude_deg</code> (−90 to 90), <code>longitude_deg</code> (−180 to 180), <code>altitude_m</code></td></tr>
+<tr><td><code>environment</code></td><td><code>temperature_k</code> (&gt; 0, antenna noise temperature), <code>ground_reflection_coefficient</code> (−1 to 1), <code>extra_loss_db</code> (≥ 0, one-way)</td></tr>
+<tr><td><code>propagation</code></td><td><code>{"kind": "free_space"}</code>, <code>{"kind": "two_ray"}</code> or <code>{"kind": "rician", "k_factor_db", "shadowing_std_db"}</code></td></tr>
+<tr><td><code>emitters[]</code></td><td><code>id</code>, <code>center_frequency_hz</code>, <code>bandwidth_hz</code>, <code>tx_power_dbm</code>, <code>antenna</code>, <code>state</code>, <code>waveform</code></td></tr>
+<tr><td><code>receivers[]</code></td><td><code>id</code>, <code>sample_rate_hz</code>, <code>noise_figure_db</code> (≥ 0), <code>adc_bits</code> (4 to 24), <code>full_scale_v</code>, <code>oscillator_ppm</code>, <code>phase_noise_rad_std</code>, <code>iq_gain_imbalance_db</code>, <code>iq_phase_imbalance_deg</code>, <code>agc_target_rms</code> (0.01 to 0.9), <code>antenna</code>, <code>state</code></td></tr>
+<tr><td><code>targets[]</code></td><td><code>id</code>, <code>kind</code> (<code>drone</code>, <code>bird</code>, <code>aircraft</code>, <code>ship</code>, <code>vehicle</code>, <code>other</code>), <code>state</code>, <code>rcs_m2</code>, <code>rotor_radius_m</code>, <code>rotor_rpm</code>, <code>rotor_count</code>, optional RF emission (<code>rf_tx_power_dbm</code>, <code>rf_center_frequency_hz</code>, <code>rf_bandwidth_hz</code>, all three together), <code>rf_burstiness</code> (0 to 1), <code>angular_rate_dps</code>, optional <code>cooperative_identity</code> (<code>Ais</code>, <code>Adsb</code>, <code>RemoteId</code>)</td></tr>
+<tr><td><code>sigint_job</code></td><td><code>emitter_id</code>, <code>receiver_id</code>, <code>samples</code> (1 to 16,384), or <code>null</code></td></tr>
+<tr><td><code>cuas_job</code></td><td><code>sensor_id</code> (a receiver), <code>target_id</code>, <code>radar</code>, optional <code>isac</code>, or <code>null</code></td></tr>
+</tbody>
+</table></div>
+<p><code>antenna</code> holds <code>gain_dbi</code>, <code>polarization_loss_db</code>, <code>cable_loss_db</code> and an optional <code>pattern</code>. <code>state</code> holds <code>position_enu_m</code>, <code>velocity_enu_mps</code> (objects with <code>x</code>, <code>y</code>, <code>z</code>), <code>roll_deg</code>, <code>pitch_deg</code> and <code>yaw_deg</code>. Each entity list holds at most 4,096 entries.</p>
+<h3>Terrain and sensing targets</h3>
+<p><code>"propagation": {"kind": "itm", ...}</code> computes each link with the Irregular Terrain Model over <code>terrain</code>, a regular grid of ground heights in the East-North plane: <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>elevations_m</code> (row by row from the south, each row from the west), in the datum of <code>origin.altitude_m</code>. The excess loss <i>A</i> = <i>L</i><sub>ITM</sub> &minus; <i>L</i><sub>free space</sub> of the link is added once one way and twice for the radar.</p>
+<p>A target with <code>sensing_model</code> (<code>uav_small</code>, <code>uav_large</code>, <code>human</code>, <code>human_directional</code>, <code>vehicle</code>, <code>agv</code>) uses the 3GPP TR 38.901 RCS instead of <code>rcs_m2</code>. See the <code>cuas_uav_terrain</code> example.</p>
+
+<h3>Buildings</h3>
+<p><code>"propagation": {"kind": "buildings", "polarization": "vertical", "reflections": true}</code> uses <code>buildings</code>, a list of vertical prisms (<code>footprint_enu_m</code>, <code>height_m</code>, <code>material</code>: <code>concrete</code>, <code>brick</code>, <code>glass</code>, <code>wood</code>, <code>metal</code>) on flat ground at z = 0. Roof diffraction follows the Bullington construction of ITU-R P.526 with the knife-edge loss</p>
+<pre class="eq"><code>J(v) = 6.9 + 20 log10(sqrt((v − 0.1)² + 1) + v − 0.1) for v &gt; −0.78, else 0
+L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
+<p>Each visible wall adds one specular ray with the Fresnel coefficient of its ITU-R P.2040 material. With a <code>terrain</code> grid, the ground profile below the link diffracts too, the buildings stand on the mean ground below their corners, and every obstacle is raised by the bulge of an effective Earth of radius 4/3 × 6371 km; without one the ground is flat at z = 0 and does not obstruct. There is no ground reflection and no path around or through a building. See the <code>cuas_uav_urban</code> and <code>coverage_terrain</code> examples.</p>
+<p>Real obstacles are added with <code>import-buildings</code> (GeoJSON polygons in longitude and latitude; height from <code>height</code>, else <code>building:levels</code> × 3 m, else a default) and <code>import-terrain</code> (ESRI ASCII grid in longitude and latitude, in the vertical datum of <code>origin.altitude_m</code>). The buildings and relief of the Studio background enter the calculation only after <b>Use map obstacles</b>, which reads them from the map tiles around the objects and the coverage grid (at most 4 km), keeps every position at its height above the ground and sets <code>origin.altitude_m</code> to the ground height at the origin. A building of unknown height gets the 5 m default of the OpenMapTiles schema, one with only a storey count 3.66 m per storey. The relief (Terrain Tiles) may include roofs and tree canopy. The buildings are OpenStreetMap data under the ODbL.</p>
+
+<h3>Scenes over time</h3>
+<p><code>scene</code> samples the scenario every <code>step_s</code> from 0 to <code>duration_s</code> (at most 10,000 steps and 200,000 links and measurements). <code>trajectories</code> give waypoints for an emitter, receiver or target, joined by straight segments at constant speed; a moving object heads along its track. Objects without a trajectory keep their initial velocity. <code>radar</code> lists the receivers that measure every target as monostatic radars.</p>
+<p>For emitter <i>i</i> at a receiver, with <i>N</i> the thermal noise in the occupied bandwidth <i>B<sub>i</sub></i> and <i>b<sub>k</sub></i> the share of the band of emitter <i>k</i> inside <i>B<sub>i</sub></i> (flat spectrum):</p>
+<pre class="eq"><code>SINR_i = P_i / (N + sum over k != i of b_k P_k)      (powers in mW)</code></pre>
+<p><code>capture</code> (<code>receiver_id</code>, <code>center_frequency_hz</code>, <code>samples</code> up to 16,384) takes an I/Q snapshot at every step. Each emitter of the band is added at its offset from the tuning frequency with its received power, then thermal noise <i>kTF f<sub>s</sub></i>, and the AGC levels the total. One oscillator phase noise applies to all signals. Emitters fully outside the band are left out; one that crosses its edge is rejected. Snapshots are independent of each other, and samples times emitters times steps is limited to 4,194,304.</p>
+<p>Shadowing and fading draws stay fixed for each pair during the run. Measurement noise is new at every step.</p>
+<p><code>radar.detection</code> (<code>pfa</code>, <code>reference_cells</code> = <i>N</i>) adds a cell-averaging CFAR detector with a square-law cell in white Gaussian noise. The threshold is &alpha; times the mean of the <i>N</i> noise cells, and for a Swerling I target of mean integrated SNR <i>S</i> the detection probability is exact:</p>
+<pre class="eq"><code>alpha = N (Pfa^(-1/N) - 1)          Pd = (1 + alpha / (N (1 + S)))^(-N)</code></pre>
+<p><code>detected</code> is drawn from the SNR of that dwell, so its average over the fluctuation is <code>pd_swerling1</code>. Targets with a 3GPP fluctuation law have no <code>pd_swerling1</code>. Clutter and range or Doppler straddling losses are not modelled. The library also offers <code>ca_cfar</code> for a power profile. See the <code>scene_two_drones</code> example.</p>
+
+<h3>Coverage maps</h3>
+<p><code>coverage</code> computes link budgets on a grid: <code>receiver_id</code>, <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code>, <code>height_m</code> (above the terrain grid, or above <i>z</i> = 0 without one) and optional <code>upper_heights_m</code> (up to 15 higher layers).</p>
+<p><b>Emission coverage</b>: a copy of the receiver is moved over the grid, and a point holds the best server by received power. <b>Reception coverage</b> (<code>emitter_id</code> set): the receiver stays where it is and that emitter is moved over the grid; interference comes from the other emitters at their places. In both, a value equals the single link budget at that position.</p>
+<p>Spectra Studio draws the result on the map: the chosen height as a flat layer, and in the 3D view the volume of the cells at or above a threshold, each height standing for the slab halfway to its neighbours. See the <code>coverage_urban</code> and <code>coverage_reception</code> examples.</p>
+<p>Points within 1 m of the other end of the link, or inside a building, have no value: indoor reception is not modelled. Random propagation (<code>rician</code>) is rejected, and the grid is limited to 200,000 points times heights times emitters. In GeoTIFF files each pixel centre is a grid point, in a transverse Mercator projection of WGS 84 centred on the scenario origin with unit scale; it matches the local East-North plane to a few centimetres within 10 km. CSV and KML give geodetic coordinates directly. See the <code>coverage_urban</code> example.</p>
+
+<h3>Recorded tracks</h3>
+<p><code>import-tracks</code> reads decoded positions from a CSV file with the columns <code>time</code> (Unix seconds), <code>icao24</code> or <code>uas_id</code>, <code>lat</code>, <code>lon</code> (degrees) and <code>geoaltitude</code> or <code>altitude_m</code> (metres above the WGS 84 ellipsoid, not barometric altitude). Positions are converted to the East-North-Up frame of the scenario origin through Earth-centred coordinates. Each identifier becomes a target copied from a template target, following straight segments between its points; the base scenario needs a <code>scene</code> block, whose duration becomes the span of the data (at most 10,000 steps and waypoints). Raw Mode S or Remote ID frames are not decoded.</p>
+
+<h3>Waveforms</h3>
+<div class="table"><table>
+<thead><tr><th><code>kind</code></th><th>Parameters</th><th>Baseband signal</th></tr></thead>
+<tbody>
+<tr><td><code>continuous_tone</code></td><td><code>offset_hz</code></td><td>Complex exponential at the offset</td></tr>
+<tr><td><code>pulse_train</code></td><td><code>offset_hz</code>, <code>pulse_repetition_hz</code>, <code>duty_cycle</code> (0 to 1)</td><td>Gated tone</td></tr>
+<tr><td><code>ofdm</code></td><td><code>subcarriers</code> (1 to 4,096), <code>subcarrier_spacing_hz</code></td><td>Sum of fixed-phase subcarriers. No QAM mapping and no cyclic prefix. Occupied width must not exceed 1.25 × <code>bandwidth_hz</code>.</td></tr>
+<tr><td><code>ofdm_qam</code></td><td><code>subcarriers</code>, <code>subcarrier_spacing_hz</code>, <code>cyclic_prefix_fraction</code> (0 to 1), <code>modulation</code> (<code>bpsk</code>, <code>qpsk</code>, <code>qam16</code>, <code>qam64</code>, <code>qam256</code>), <code>data_seed</code></td><td>CP-OFDM with random Gray-mapped data (3GPP TS 38.211 constellations)</td></tr>
+</tbody>
+</table></div>
+<p>With subcarrier spacing &Delta;f, subcarrier <i>k</i> of <i>N</i> sits at (<i>k</i> &minus; floor(<i>N</i>/2)) &Delta;f, so the useful symbol of length 1/&Delta;f is periodic. In white noise, with <i>a</i> = sqrt(2 E<sub>b</sub>/N<sub>0</sub>), BPSK and QPSK have a bit error rate Q(<i>a</i>); 16QAM with <i>b</i> = sqrt(0.8 E<sub>b</sub>/N<sub>0</sub>) has (3 Q(<i>b</i>) + 2 Q(3<i>b</i>) &minus; Q(5<i>b</i>)) / 4. E<sub>b</sub> excludes the prefix energy. <code>ber</code> computes the exact value for every order and compares it with a simulation.</p>
+<p>A carrier or subcarrier beyond half the sample rate, after Doppler and oscillator shift, is rejected.</p>
+<h3>Radar and ISAC blocks</h3>
+<p><code>radar</code>: <code>carrier_frequency_hz</code>, <code>bandwidth_hz</code>, <code>tx_power_dbm</code>, <code>tx_gain_dbi</code>, <code>rx_gain_dbi</code>, <code>noise_figure_db</code>, <code>system_loss_db</code>, <code>coherent_time_s</code>, <code>array_elements</code> (1 to 4,096), <code>element_spacing_lambda</code> (above 0, at most 4), optional <code>tx_pattern</code> and <code>rx_pattern</code>.</p>
+<p><code>isac</code> has the same fields, with <code>subcarrier_spacing_hz</code> and <code>symbols</code> (1 to 1,000,000) instead of <code>coherent_time_s</code>.</p>
+<h3>Randomization config</h3>
+<p>Six <code>{"min", "max"}</code> ranges, each drawn uniformly: <code>tx_power_delta_db</code>, <code>receiver_noise_figure_delta_db</code>, <code>position_jitter_m</code>, <code>velocity_jitter_mps</code>, <code>rcs_scale</code> (multiplier) and <code>temperature_delta_k</code>. Start from <code>spectra-sim examples show randomization</code>.</p>
+</section>
+
+<section id="outputs">
+<h2>Output files</h2>
+<div class="table"><table>
+<thead><tr><th>Command</th><th>Files written to <code>--out</code></th></tr></thead>
+<tbody>
+<tr><td><code>sigint</code></td><td><code>iq_capture.json</code>, <code>truth.json</code>, <code>sigint_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with <code>--also</code>: <code>iq_capture.npy</code>, <code>iq_capture.sigmf-data</code>, <code>iq_capture.sigmf-meta</code></td></tr>
+<tr><td><code>cuas</code></td><td><code>radar_truth.json</code>, <code>cuas_scenario.json</code>, <code>replay_manifest.json</code>, <code>validity_report.md</code>; with ISAC also <code>isac_truth.json</code> and <code>cuas_isac_scenario.json</code></td></tr>
+<tr><td><code>scene</code></td><td><code>scene.json</code> (one entry per time step), <code>replay_manifest.json</code>, <code>validity_report.md</code></td></tr>
+<tr><td><code>ber</code></td><td><code>ber.csv</code></td></tr>
+<tr><td><code>micro-doppler</code></td><td><code>signal.npy</code>, <code>truth.json</code>, <code>spectrogram.svg</code></td></tr>
+<tr><td><code>coverage</code></td><td><code>coverage.csv</code>, <code>coverage.kml</code>, <code>received_power_dbm.tif</code>, <code>snr_db.tif</code>, <code>sinr_db.tif</code>, <code>validity_report.md</code></td></tr>
+<tr><td><code>plot</code></td><td><code>constellation.svg</code>, <code>spectrum.svg</code>, <code>spectrogram.svg</code>, <code>reassigned_spectrogram.svg</code></td></tr>
+<tr><td><code>sweep</code></td><td><code>sweep_manifest.json</code> and one <code>seed_&lt;n&gt;/</code> directory per seed</td></tr>
+<tr><td><code>space-pass</code></td><td><code>pass.json</code>, <code>elevation.svg</code>, <code>doppler.svg</code></td></tr>
+</tbody>
+</table></div>
+<p><b>Truth versus measurement.</b> <code>*_truth.json</code> files are noise-free. <code>cuas_scenario.json</code> and <code>cuas_isac_scenario.json</code> contain simulated measurements. Do not give truth files to a model under test.</p>
+<p><b>I/Q samples</b> are 32-bit floats normalized so that magnitude 1 on a component is the ADC full scale (<code>full_scale_v</code>). The NumPy file is <code>complex64</code> with shape <code>(N,)</code>; the SigMF data type is <code>cf32_le</code>.</p>
+<p><b>SigMF annotations</b> label the emitter with its sample range and frequency edges (radio frequency, Doppler and oscillator offset included, clipped to the captured band). A pulse train has one box per pulse, spanning the main spectral lobe (&plusmn;1/&tau; for pulse width &tau;); other waveforms have one box over the whole capture: the subcarrier band for OFDM, one DFT bin (<i>f<sub>s</sub></i>/<i>N</i>) for a tone. Energy outside these edges (pulse side lobes, phase noise) is not boxed.</p>
+<pre><code>import numpy as np
+iq = np.load("out/iq_capture.npy")</code></pre>
+<p>The tokens in <code>cuas_isac_scenario.json</code> are simulation metadata only. They authorize nothing on a real network.</p>
+</section>
+
+<section id="rf">
+<h2>RF link and receiver</h2>
+<p>Symbols: f is the carrier frequency (Hz), λ = c/f the wavelength (m), d the distance (m).</p>
+<h3>Free-space path loss</h3>
+<pre class="eq"><code>FSPL [dB] = 20 log10(4π d / λ)</code></pre>
+<h3>Received power</h3>
+<pre class="eq"><code>Pr [dBm] = Pt [dBm] + Gt [dBi] + Gr [dBi] − FSPL [dB] − L_excess [dB]</code></pre>
+<p>Gt and Gr are the pattern gains in the line-of-sight direction, minus cable and polarization losses. L_excess is <code>extra_loss_db</code> plus the propagation model term. Distances below 0.01 m are clamped to 0.01 m.</p>
+<h3>Propagation models</h3>
+<ul>
+<li><b><code>free_space</code></b>: no extra model term.</li>
+<li><b><code>two_ray</code></b>: a flat ground at z = 0 adds one reflected ray. With d<sub>h</sub> the horizontal distance and Γ the ground reflection coefficient:
+<pre class="eq"><code>d_r = sqrt(d_h² + (z_tx + z_rx)²)
+h   = exp(−j 2π d / λ) + Γ (d / d_r) exp(−j 2π d_r / λ)
+model term [dB] = −10 log10(|h|²)</code></pre></li>
+<li><b><code>itm</code></b>: the Irregular Terrain Model over the scenario terrain, described below.</li>
+<li><b><code>buildings</code></b>: roof diffraction and single wall reflections around the scenario <code>buildings</code>, described under the scenario file.</li>
+<li><b><code>fixed_excess</code></b>: a given one-way loss <code>excess_loss_db</code> relative to free space.</li>
+<li><b><code>rician</code></b>: with K = 10<sup>k_factor_db/10</sup>, a line-of-sight term of power K/(K+1) plus complex Gaussian scatter of total power 1/(K+1), so the mean power is 1. A Gaussian shadowing term in dB with standard deviation <code>shadowing_std_db</code> is added to the loss.</li>
+</ul>
+<h3>Irregular Terrain Model</h3>
+<p>The Rust function <code>itm_point_to_point</code> computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), point-to-point mode, for 20 MHz to 20 GHz and antenna heights of 0.5 m to 3,000 m. It is a Rust translation (2026-12-24) of the <a href="https://github.com/NTIA/itm">ITM software</a> created by NTIA, provided without warranty. In a scenario, select it with <code>"kind": "itm"</code>. No terrain is downloaded.</p>
+<h3>Spectrograms</h3>
+<p>The spectrogram is a short-time Fourier transform with a Hann window of <i>N</i> samples (<code>--fft</code>) every <i>N</i>/8 samples, shown as a two-sided power spectral density in dB relative to full scale squared per hertz:</p>
+<pre class="eq"><code>PSD = |sum w[n] x[n] exp(-j 2 pi k n / N)|^2 / (fs sum w[n]^2)        ENBW = fs sum w^2 / (sum w)^2 = 1.5 fs / N</code></pre>
+<p>White noise of variance &sigma;&sup2; reads &sigma;&sup2;/<i>f<sub>s</sub></i>, and a tone of amplitude <i>A</i> at a bin centre reads <i>A</i>&sup2;/ENBW. Frequencies are offsets from the capture centre, times are window centres, and cells merged to fit the figure keep the peak. The window sets the resolution: ENBW in frequency and about <i>N</i>/<i>f<sub>s</sub></i> in time, and one cannot be improved without losing the other.</p>
+<p>The reassigned spectrogram (Auger and Flandrin, 1995) moves each value to the local centre of gravity of its energy, using two more transforms (window times time, and window derivative). An isolated tone, pulse edge or chirp is then located far more sharply than the window resolution; components closer than the resolution are still not separated, and noise looks speckled. Its colours are dB below the strongest cell.</p>
+
+<h3>Doppler</h3>
+<pre class="eq"><code>one-way link:      f_D [Hz] = −v_r / λ
+monostatic radar:  f_D [Hz] = −2 v_r / λ</code></pre>
+<p>v<sub>r</sub> is the radial velocity in m/s, positive when receding.</p>
+<h3>Thermal noise</h3>
+<pre class="eq"><code>N [W]  = k (T + 290 K (F − 1)) B
+N [dBm] = 10 log10(1000 N)</code></pre>
+<p>T is <code>temperature_k</code>, F = 10<sup>NF/10</sup> the linear noise factor and B the bandwidth in Hz. For a SIGINT capture, <code>thermal_noise_dbm</code> and <code>snr_db</code> use the occupied bandwidth B = min(emitter bandwidth, sample rate). The samples carry white noise over the whole sample rate f<sub>s</sub>, so the signal-to-noise ratio measured over all samples is <code>snr_db − 10 log10(fs / B)</code>.</p>
+<h3>Receiver chain</h3>
+<ol>
+<li>A deterministic AGC sets the expected total RMS (signal plus noise) to <code>agc_target_rms</code>.</li>
+<li>Frequency offset: Doppler plus f × <code>oscillator_ppm</code> × 10<sup>−6</sup>.</li>
+<li>Phase noise as a random walk with per-sample standard deviation <code>phase_noise_rad_std</code>.</li>
+<li>Additive complex Gaussian noise.</li>
+<li>I/Q gain and phase imbalance.</li>
+<li>Clipping and uniform quantization on <code>adc_bits</code>. <code>clipped_sample_fraction</code> reports saturation.</li>
+</ol>
+<h3>Worked example: <code>sigint_urban</code></h3>
+<p>Emitter at (300, 180, 30) m moving at (−8, 3, 0) m/s, receiver at (0, 0, 10) m, f = 915 MHz, emitter bandwidth 200 kHz.</p>
+<div class="table"><table>
+<thead><tr><th>Quantity</th><th>Calculation</th><th>Value in <code>truth.json</code></th></tr></thead>
+<tbody>
+<tr><td>Wavelength</td><td>299,792,458 / 915×10<sup>6</sup></td><td>0.3276 m</td></tr>
+<tr><td>Distance</td><td>sqrt(300² + 180² + 20²)</td><td>350.43 m</td></tr>
+<tr><td>Path loss</td><td>20 log10(4π × 350.43 / 0.3276)</td><td>82.57 dB</td></tr>
+<tr><td>Tx / Rx gain</td><td>2 − 0.5 − 0.5 / 8 − 1.0 − 0.5</td><td>1.0 / 6.5 dBi</td></tr>
+<tr><td>Received power</td><td>20 + 1.0 + 6.5 − 82.57 − L_excess (0.85 dB for this seed)</td><td>−55.92 dBm</td></tr>
+<tr><td>Noise</td><td>k × 290 K × 10<sup>0.5</sup> × 200 kHz</td><td>−115.96 dBm</td></tr>
+<tr><td>SNR</td><td>−55.92 − (−115.96)</td><td>60.05 dB</td></tr>
+<tr><td>Radial velocity</td><td>velocity projected on the line of sight</td><td>−5.308 m/s</td></tr>
+<tr><td>Doppler</td><td>−(−5.308) / 0.3276</td><td>+16.20 Hz</td></tr>
+<tr><td>Oscillator offset</td><td>915×10<sup>6</sup> × 0.5×10<sup>−6</sup></td><td>457.5 Hz</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="radar">
+<h2>Radar and ISAC</h2>
+<h3>Radar range equation</h3>
+<pre class="eq"><code>Pr [W] = Pt Gt Gr λ² σ / ((4π)³ R⁴ L)</code></pre>
+<p>Powers in W, gains and losses linear, σ the radar cross-section in m², R the range in m. L combines <code>system_loss_db</code> and twice the one-way excess loss of the propagation model and environment. The radar uses the gains of the <code>radar</code> block, not the receiver's antenna block.</p>
+<h3>Resolutions</h3>
+<div class="table"><table>
+<thead><tr><th>Quantity</th><th>Formula</th><th>Unit</th></tr></thead>
+<tbody>
+<tr><td>Range resolution</td><td>c / (2B)</td><td>m</td></tr>
+<tr><td>Radial-velocity resolution</td><td>λ / (2 T<sub>c</sub>)</td><td>m/s</td></tr>
+<tr><td>Angle resolution (uniform linear array)</td><td>asin(λ / D), D = (N − 1) × spacing</td><td>degrees in the output</td></tr>
+<tr><td>ISAC coherent time</td><td>T<sub>c</sub> = 15 × symbols / (14 × Δf), NR normal cyclic prefix</td><td>s</td></tr>
+<tr><td>ISAC unambiguous range</td><td>c / (2Δf)</td><td>m</td></tr>
+</tbody>
+</table></div>
+<p>For an aperture shorter than 0.5 λ the model uses 0.5 λ, and asin is evaluated on at most 1.</p>
+<h3>3GPP sensing target RCS</h3>
+<p>The Rust type <code>SensingTargetModel</code> gives the radar cross-section of the single scattering point targets of ETSI TR 138 901 V19.5.0, clause 7.9.2: small and large UAV, human, vehicle and AGV, monostatic and bistatic. In a scenario, set <code>sensing_model</code> on the target.</p>
+<pre class="eq"><code>RCS [dBsm] = 10 log10(σ_M σ_D) + 10 log10(σ_S)
+10 log10(σ_S): Gaussian, std s [dB], mean −ln(10) s² / 20, at most mean + 3 s</code></pre>
+<h3>Micro-Doppler</h3>
+<pre class="eq"><code>v_tip [m/s] = 2π r × rpm / 60
+spread [Hz] = 2 v_tip × aspect / λ        (one-sided maximum)
+index       = spread / (spread + 500 Hz)  (heuristic, experimental)</code></pre>
+<p>aspect is the horizontal length of the line-of-sight unit vector (rotor discs are assumed horizontal). The index is a heuristic and marks the run <code>EXPERIMENTAL</code>.</p>
+<h3>Micro-Doppler time signal</h3>
+<p><code>micro-doppler</code> simulates the echo of a distant target as a body of magnitude 1 plus moving parts, with <i>k</i> = 4&pi;/&lambda; and <i>q</i> the projection of the part direction on the line of sight toward the radar:</p>
+<pre class="eq"><code>rotor blade from r1 to r2:  a sinc(k q (r2 - r1) / 2) exp(j k q (r1 + r2) / 2),   q = cos(elevation) cos(blade angle - azimuth)
+wing, five points at r_n:   (a / sqrt 5) sum exp(j (k q r_n + phi_n)),             q = +-cos(el) sin(az) cos(psi) + sin(el) sin(psi)
+wing angle:                 psi(t) = A cos(2 pi f t)
+body:                       exp(-j k v_r t)                                        (v_r positive when receding)</code></pre>
+<p>The largest shift about the body line is 2 v<sub>tip</sub> cos(el) / &lambda; for blades, and at most 2 L A 2&pi;f sqrt(cos&sup2;el sin&sup2;az + sin&sup2;el) / &lambda; for wings. A rotor with an even number of blades <i>N</i> flashes <i>N</i> f<sub>rot</sub> times a second, with an odd number 2<i>N</i> f<sub>rot</sub>. Each rotor has its own random start angle and speed. See the examples <code>micro_doppler_quadcopter</code> and <code>micro_doppler_bird</code>.</p>
+
+<h3>Simulated measurement</h3>
+<p>The sensor frame in <code>cuas_scenario.json</code> is one dwell:</p>
+<ol>
+<li>The cross-section follows Swerling I: the truth value times a unit-mean exponential draw.</li>
+<li>Ideal coherent integration multiplies the SNR by the time-bandwidth product B × T. ISAC excludes the cyclic prefix from the integrated energy.</li>
+<li>Range, radial velocity and angles receive Gaussian errors with σ = resolution / sqrt(2 SNR), angle σ further divided by 1.6. Below 0 dB, σ is held at its 0 dB value.</li>
+<li>The micro-Doppler spread is rounded to one Doppler bin, 1/T<sub>c</sub>.</li>
+</ol>
+<p class="note">No detection threshold is applied: a dwell is reported even when the target would be missed. The reported <code>snr_db</code> is the value before integration.</p>
+<h3>Worked example: <code>cuas_drone_isac</code></h3>
+<div class="table"><table>
+<thead><tr><th>Quantity</th><th>Calculation</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Range</td><td>sqrt(180² + 130² + 75²)</td><td>234.36 m</td></tr>
+<tr><td>Azimuth</td><td>atan2(180 East, 130 North)</td><td>54.16°</td></tr>
+<tr><td>Elevation</td><td>asin(75 / 234.36)</td><td>18.66°</td></tr>
+<tr><td>Doppler</td><td>−2 × 10.049 m/s / 0.085655 m</td><td>−234.6 Hz</td></tr>
+<tr><td>Range resolution</td><td>c / (2 × 100 MHz)</td><td>1.499 m</td></tr>
+<tr><td>Velocity resolution (radar, 20 ms)</td><td>0.085655 / (2 × 0.02)</td><td>2.141 m/s</td></tr>
+<tr><td>Angle resolution (64 elements, λ/2)</td><td>asin(1 / 31.5)</td><td>1.819°</td></tr>
+<tr><td>ISAC coherent time (280 symbols, 30 kHz)</td><td>15 × 280 / (14 × 30,000)</td><td>10 ms</td></tr>
+<tr><td>ISAC velocity resolution</td><td>0.085655 / (2 × 0.01)</td><td>4.283 m/s</td></tr>
+<tr><td>ISAC unambiguous range</td><td>c / (2 × 30 kHz)</td><td>4,996.5 m</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="antennas">
+<h2>Antennas</h2>
+<div class="table"><table>
+<thead><tr><th><code>pattern.kind</code></th><th>Gain</th></tr></thead>
+<tbody>
+<tr><td><code>isotropic</code> (default)</td><td>G<sub>0</sub> in every direction</td></tr>
+<tr><td><code>gaussian</code></td><td>max(G<sub>0</sub> − 3 (2θ / HPBW)², floor) with θ the off-axis angle</td></tr>
+<tr><td><code>elliptical_gaussian</code></td><td>max(G<sub>0</sub> − 3 [(2θ<sub>h</sub> / HPBW<sub>h</sub>)² + (2θ<sub>v</sub> / HPBW<sub>v</sub>)²], floor)</td></tr>
+<tr><td><code>tabulated_relative</code></td><td>G<sub>0</sub> plus linear interpolation of <code>[off_axis_deg, relative_gain_db]</code> samples (relative gain ≤ 0, at least two, strictly increasing angles)</td></tr>
+</tbody>
+</table></div>
+<p>G<sub>0</sub> is the boresight gain in dBi, HPBW the half-power beamwidth and <code>floor_gain_dbi</code> an absolute lower bound. The library also provides a parabolic dish: G = η (πD/λ)² (linear) and HPBW ≈ 70 λ / D degrees, with D the diameter and η the aperture efficiency.</p>
+</section>
+
+<section id="media">
+<h2>Water and layered media</h2>
+<p>These models are used through the Rust library. They are not selected from a scenario file.</p>
+<h3>Water permittivity</h3>
+<div class="table"><table>
+<thead><tr><th>Model</th><th>Use</th><th>Documented domain</th></tr></thead>
+<tbody>
+<tr><td><code>MeissnerWentzDoubleDebye</code></td><td>Fresh and sea water (<a href="https://doi.org/10.1109/TGRS.2004.831888">Meissner and Wentz, 2004</a>)</td><td>Sea water: −2 to 29 °C, up to 40 PSU and 90 GHz. Pure water: −20 to 40 °C, up to 500 GHz.</td></tr>
+<tr><td><code>ConductiveLowFrequency</code></td><td>Static permittivity plus conductivity</td><td>Up to 100 MHz</td></tr>
+</tbody>
+</table></div>
+<p>Outside these limits the result carries an extrapolation warning in its validity ledger.</p>
+<h3>Propagation in a medium</h3>
+<pre class="eq"><code>γ = sqrt( jωμ (σ + jωε) ) = α + jβ
+α [Np/m], β [rad/m], wavelength = 2π/β [m], phase velocity = ω/β [m/s]
+skin depth = 1/α [m], attenuation = 8.6859 α [dB/m]
+intrinsic impedance η = sqrt( jωμ / (σ + jωε) ) [Ω]</code></pre>
+<h3>Interfaces and layer stacks</h3>
+<p><code>fresnel_coefficients</code> returns complex TE and TM field coefficients at one interface, including conductivity, total internal reflection and lossy media. <code>propagate_stack</code> computes coherent plane-wave transmission through planar slabs with all multiple reflections. The first and last layers are semi-infinite and their thickness is a reference distance. The returned <code>complex_gain</code> is a ratio of E-field amplitudes, not of powers, and can exceed 1. Layers are planar, homogeneous and isotropic.</p>
+<pre><code>use spectra_sim::*;
+
+let water = water_properties(
+    1.0e6,
+    &amp;WaterState::new(12.0, 35.0)?,
+    WaterPermittivityModel::MeissnerWentzDoubleDebye,
+)?;
+let wave = propagation_constant(1.0e6, &amp;water)?;
+println!("skin depth: {:.3} m", wave.skin_depth_m);</code></pre>
+</section>
+
+<section id="space">
+<h2>Satellite passes</h2>
+<p><code>space-pass</code> propagates a TLE or a CCSDS OMM with SGP4 (WGS-72 constants) and reports what a ground station observes on a fixed time grid.</p>
+<pre><code>spectra-sim space-pass examples/space/vanguard1_pass.json --out out/pass</code></pre>
+<div class="table"><table>
+<thead><tr><th>Config field</th><th>Content</th></tr></thead>
+<tbody>
+<tr><td><code>tle</code> or <code>omm</code></td><td><code>{"object_name", "line1", "line2"}</code>, or <code>{"path"}</code> to an OMM file (<code>.json</code>, <code>.kvn</code>, <code>.xml</code>)</td></tr>
+<tr><td><code>ground_station</code></td><td><code>name</code>, WGS-84 <code>latitude_deg</code>, <code>longitude_deg</code>, <code>height_m</code>, <code>minimum_elevation_deg</code></td></tr>
+<tr><td><code>start_utc</code>, <code>duration_s</code>, <code>step_s</code></td><td>Time grid, at most 100,000 samples</td></tr>
+<tr><td><code>carrier_frequency_hz</code></td><td>Downlink carrier</td></tr>
+<tr><td><code>eop</code></td><td>Earth orientation parameters: <code>format</code> (<code>finals2000a</code> or <code>c04_20u24</code>) and <code>path</code>, relative to the config</td></tr>
+</tbody>
+</table></div>
+<p>Each sample holds <code>t_s</code>, <code>azimuth_deg</code>, <code>elevation_deg</code>, <code>range_m</code>, <code>range_rate_m_per_s</code>, <code>doppler_hz</code>, <code>doppler_rate_hz_per_s</code>, <code>light_time_s</code> and <code>visible</code>. Visibility windows are listed at sample resolution.</p>
+<ul>
+<li>The transmit time is solved iteratively, so the geometry is light-time corrected, including Earth rotation during the signal flight.</li>
+<li>Doppler is first order: f<sub>D</sub> = −range rate × f / c. There are no relativistic terms.</li>
+<li>Nothing is downloaded. The EOP file must cover the whole time grid. For other dates, use the IERS <code>eopc04</code> or <code>finals2000A</code> files; <code>--eop-predictions</code> enables the prediction rows of <code>finals2000A</code>.</li>
+<li>No atmospheric refraction is applied to the elevation, and SGP4 accuracy limits the absolute geometry.</li>
+</ul>
+</section>
+
+<section id="earthspace">
+<h2>Earth-space library</h2>
+<p>Available from Rust; not applied by <code>space-pass</code>.</p>
+<div class="table"><table>
+<thead><tr><th>Effect</th><th>Model</th><th>Inputs you supply</th></tr></thead>
+<tbody>
+<tr><td>Gaseous attenuation</td><td>ITU-R P.676-13 line by line, 1 to 1000 GHz</td><td>Layers: path length (km), pressure (hPa), water-vapour density (g/m³), temperature (K)</td></tr>
+<tr><td>Cloud attenuation</td><td>ITU-R P.840-9: A = L<sub>red</sub> K<sub>L</sub> / sin(elevation)</td><td>Reduced liquid-water column (kg/m²), elevation</td></tr>
+<tr><td>Rain attenuation</td><td>k R<sup>α</sup> L<sub>eff</sub> (dB)</td><td>Rain rate R (mm/h), P.838 k and α, P.618 effective path L<sub>eff</sub> (km)</td></tr>
+<tr><td>Tropospheric scintillation</td><td>Passed through</td><td>Loss in dB</td></tr>
+<tr><td>Ionosphere</td><td>First order: delay [m] = 40.3 × TEC / f², TEC in electrons/m² (1 TECU = 10<sup>16</sup>). The phase advance has the opposite sign.</td><td>Slant TEC (TECU)</td></tr>
+<tr><td>Faraday rotation</td><td>Ω [rad] = 2.36×10<sup>4</sup> ∫B<sub>∥</sub>N<sub>e</sub> dl / f²</td><td>Integral in T·electrons/m²</td></tr>
+</tbody>
+</table></div>
+<p><code>compute_link_budget</code> returns free-space loss, EIRP, received power, G/T, C/N0, C/N, Eb/N0 and margin:</p>
+<pre class="eq"><code>C/N0 [dBHz] = EIRP [dBW] − FSPL − losses + G/T [dB/K] + 228.6</code></pre>
+<p>The library also reads CCSDS OEM and OCM (KVN and XML), transforms states between TEME, GCRF and ITRF with IERS parameters, and handles UTC, TAI, TT, UT1 and GPS time scales. See the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/SPACE_ARCHITECTURE.md">space architecture notes</a>.</p>
+</section>
+
+<section id="determinism">
+<h2>Determinism and replay</h2>
+<p>Every random draw comes from the scenario seed. <code>replay_manifest.json</code> records the seed, the scenario SHA-256, the output SHA-256, the simulator version and the output schema version. <code>replay</code> reports one of <code>match</code>, <code>scenario mismatch</code>, <code>version mismatch</code>, <code>schema mismatch</code> or <code>output mismatch</code>.</p>
+<p>Hashes are not guaranteed to be identical across builds, platforms or versions. SIGINT samples differ from the 0.6.0 release, so manifests recorded with 0.6.0 report an output mismatch.</p>
+</section>
+
+<section id="python">
+<h2>Python</h2>
+<p>Build the bindings from source with maturin (Python 3.9 or later):</p>
+<pre><code>python -m venv .venv
+. .venv/bin/activate
+pip install maturin numpy
+cd bindings/python
+maturin develop
+cd ../..</code></pre>
+<pre><code>import json
+import spectra_sim
+
+scenario = open("examples/scenarios/sigint_urban.json").read()
+spectra_sim.validate(scenario)
+
+result = spectra_sim.run_sigint(scenario)
+print(result.iq.shape, result.sample_rate_hz)
+truth = json.loads(result.truth_json)
+
+print(spectra_sim.verify_replay(scenario, result.manifest_json, "sigint"))
+
+run = json.loads(spectra_sim.run_cuas(open("examples/scenarios/cuas_drone_isac.json").read()))</code></pre>
+<p>Scenarios are passed as JSON strings. Invalid input raises <code>ValueError</code>; I/O failures raise <code>OSError</code>.</p>
+</section>
+
+<section id="rust">
+<h2>Rust library</h2>
+<p>The crate is named <code>spectra_sim</code>. The main entry points are <code>run_sigint</code>, <code>run_cuas</code>, <code>run_scene</code>, <code>run_coverage</code> and <code>simulate_micro_doppler</code>. Read scenarios from JSON: most public structs may gain fields in later versions and cannot be built field by field. Generate the API reference locally:</p>
+<pre><code>cargo doc --all-features --no-deps --open</code></pre>
+<p>Other modules cover bounded artifact input and output (<code>artifact_io</code>), resource reservations and task monitoring (<code>execution</code>), build provenance (<code>provenance</code>) and numerical reference checks (<code>scientific_validation</code>). Resource reservations are declarations, not operating-system quotas.</p>
+<h3>Checks before a change</h3>
+<pre><code>cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features</code></pre>
+<p>Physics changes need a closed-form regression test or a documented validation reference. See <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CONTRIBUTING.md">CONTRIBUTING</a>.</p>
+</section>
+
+<section id="adapters">
+<h2>External tools</h2>
+<p>These are optional. They exchange files or JSON with the core and are not linked into it.</p>
+<div class="table"><table>
+<thead><tr><th>Tool</th><th>Role</th><th>Guide</th></tr></thead>
+<tbody>
+<tr><td>Sionna RT 2.2.1</td><td>Export a ray-traced channel impulse response and turn it into I/Q</td><td><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/adapters/sionna_rt/README.md">adapters/sionna_rt</a></td></tr>
+<tr><td>Gazebo Harmonic</td><td>Turn an ENU state snapshot into a scenario</td><td><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/adapters/gazebo/README.md">adapters/gazebo</a></td></tr>
+<tr><td>5G-LENA</td><td>Turn an NR trace row into an <code>isac</code> block</td><td><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/adapters/5g_lena/README.md">adapters/5g_lena</a></td></tr>
+<tr><td>Orekit 13.1.8</td><td>Java 17 sidecar used as an independent orbital reference</td><td><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/orekit-sidecar/README.md">orekit-sidecar</a></td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="validity">
+<h2>Validity and limits</h2>
+<p>Each <code>sigint</code> and <code>cuas</code> run writes <code>validity_report.md</code>, listing the models the scenario exercises with their maturity, reference and caveats. The overall quality is the worst of <code>VALIDATED</code>, <code>VALIDATED_WITH_WARNINGS</code>, <code>EXTRAPOLATED</code>, <code>EXPERIMENTAL</code> and <code>INVALID</code>. Maturity describes documented assumptions, not a measurement campaign.</p>
+<p>Current limits:</p>
+<ul>
+<li>Terrain is used by the <code>itm</code> model, whose validated paths are longer than 1 km, and by the <code>buildings</code> model, which treats it as diffraction obstacles only. Other models assume flat ground. Buildings are used only by the <code>buildings</code> model.</li>
+<li>Multipath in a capture is static and flat across the band.</li>
+<li>Buildings: no path around or through them and no ground reflection.</li>
+<li>OFDM synchronization is ideal and its channel flat, without coding.</li>
+<li>Without a 3GPP <code>sensing_model</code>, the radar cross-section has no aspect or frequency dependence.</li>
+<li>Radar output has no clutter. A detector is applied only to scene dwells with a <code>detection</code> block, and false alarms outside target cells are not generated.</li>
+<li>A capture holds at most 16,384 samples; a <code>sigint</code> job has one emitter and a <code>cuas</code> job one target (scenes hold several of each).</li>
+<li>No drone or bird classifier is included. Recorded tracks and imported obstacles are only as accurate as their source.</li>
+</ul>
+</section>
+
+<section id="reference">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/PHYSICS.md">Physics models and assumptions</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/VALIDATION.md">Validation strategy</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/SDK_INTEGRATION.md">SDK integration and file contracts</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/ARTIFACT_IO.md">Artifact I/O</a> and <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/EXECUTION_CONTRACTS.md">execution contracts</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/STABILITY.md">Stability of the interfaces</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/RELEASE_GATES.md">Release gates</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/SECURITY.md">Security policy</a></li>
+</ul>
+</section>
+
+<footer>spectra-sim is dual-licensed under Apache-2.0 or MIT, at your option. An <a href="https://anderion-systems.com">Anderion Systems</a> open-source project.</footer>
+</main>
+</body>
+</html>
