@@ -521,7 +521,7 @@ run = json.loads(spectra_sim.run_cuas(open("examples/scenarios/cuas_drone_isac.j
 
 <section id="rust">
 <h2>Rust library</h2>
-<p>The crate is named <code>spectra_sim</code>. The main entry points are <code>run_sigint</code>, <code>run_cuas</code>, <code>run_scene</code>, <code>run_coverage</code> and <code>simulate_micro_doppler</code>. Read scenarios from JSON: most public structs may gain fields in later versions and cannot be built field by field. Generate the API reference locally:</p>
+<p>The crate is named <code>spectra_sim</code>. The main entry points are <code>run_sigint</code>, <code>run_cuas</code>, <code>run_scene</code>, <code>run_coverage</code> and <code>simulate_micro_doppler</code>. Read scenarios from JSON: most public structs may gain fields in later versions and cannot be built field by field. <code>simulate_iq_with_baseband</code> is <code>simulate_iq</code> with a function of yours applied to the emitter's complex baseband before the channel and the receiver, for example to model a transmitter; the received power stays the one of the link budget. Generate the API reference locally:</p>
 <pre><code>cargo doc --all-features --no-deps --open</code></pre>
 <p>Other modules cover bounded artifact input and output (<code>artifact_io</code>), resource reservations and task monitoring (<code>execution</code>), build provenance (<code>provenance</code>) and numerical reference checks (<code>scientific_validation</code>). Resource reservations are declarations, not operating-system quotas.</p>
 <h3>Checks before a change</h3>
