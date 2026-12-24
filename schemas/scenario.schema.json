@@ -339,6 +339,36 @@
       ],
       "type": "object"
     },
+    "ItmClimate": {
+      "description": "Radio climate of the path.",
+      "enum": [
+        "equatorial",
+        "continental_subtropical",
+        "maritime_subtropical",
+        "desert",
+        "continental_temperate",
+        "maritime_temperate_over_land",
+        "maritime_temperate_over_sea"
+      ],
+      "type": "string"
+    },
+    "ItmPolarization": {
+      "enum": [
+        "horizontal",
+        "vertical"
+      ],
+      "type": "string"
+    },
+    "ItmVariabilityMode": {
+      "description": "How time, location and situation variability are combined.",
+      "enum": [
+        "single_message",
+        "accidental",
+        "mobile",
+        "broadcast"
+      ],
+      "type": "string"
+    },
     "KinematicState": {
       "additionalProperties": false,
       "properties": {
@@ -444,6 +474,85 @@
             "k_factor_db",
             "kind",
             "shadowing_std_db"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "NTIA Irregular Terrain Model, point-to-point mode, over the profile cut from `Scenario::terrain` below each link. See [`Scenario::link_propagation`].",
+          "properties": {
+            "climate": {
+              "$ref": "#/definitions/ItmClimate"
+            },
+            "ground_conductivity_s_per_m": {
+              "format": "double",
+              "type": "number"
+            },
+            "ground_permittivity": {
+              "description": "Relative permittivity of the ground.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "enum": [
+                "itm"
+              ],
+              "type": "string"
+            },
+            "location_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "polarization": {
+              "$ref": "#/definitions/ItmPolarization"
+            },
+            "situation_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "surface_refractivity": {
+              "description": "Refractivity at sea level, in N-units.",
+              "format": "double",
+              "type": "number"
+            },
+            "time_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "variability_mode": {
+              "$ref": "#/definitions/ItmVariabilityMode"
+            }
+          },
+          "required": [
+            "climate",
+            "ground_conductivity_s_per_m",
+            "ground_permittivity",
+            "kind",
+            "location_percent",
+            "polarization",
+            "situation_percent",
+            "surface_refractivity",
+            "time_percent",
+            "variability_mode"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One-way loss relative to free space that was obtained elsewhere (measurement, external tool). Negative values are a gain.",
+          "properties": {
+            "excess_loss_db": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "enum": [
+                "fixed_excess"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "excess_loss_db",
+            "kind"
           ],
           "type": "object"
         }
@@ -594,6 +703,53 @@
       ],
       "type": "object"
     },
+    "SensingTargetModel": {
+      "description": "Target types and RCS models of the standard that use one scattering point.",
+      "oneOf": [
+        {
+          "description": "Small UAV (0.3 m x 0.4 m x 0.2 m), aspect independent.",
+          "enum": [
+            "uav_small"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Large UAV (1.6 m x 1.5 m x 0.7 m), aspect dependent.",
+          "enum": [
+            "uav_large"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Adult human, aspect independent (RCS model 1).",
+          "enum": [
+            "human"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Adult human, aspect dependent (RCS model 2).",
+          "enum": [
+            "human_directional"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Passenger vehicle, single scattering point.",
+          "enum": [
+            "vehicle"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Automated guided vehicle, single scattering point.",
+          "enum": [
+            "agv"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "SigintJob": {
       "additionalProperties": false,
       "properties": {
@@ -681,6 +837,17 @@
           "format": "double",
           "type": "number"
         },
+        "sensing_model": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SensingTargetModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "3GPP TR 38.901 RCS model. When set, it replaces `rcs_m2` with a value that depends on the direction of the sensor."
+        },
         "state": {
           "$ref": "#/definitions/KinematicState"
         }
@@ -708,6 +875,53 @@
         "other"
       ],
       "type": "string"
+    },
+    "TerrainGrid": {
+      "additionalProperties": false,
+      "description": "Ground heights on a regular grid in the local East-North plane.\n\nHeights use the same vertical datum as `Origin::altitude_m`. Rows run from south to north and each row from west to east.",
+      "properties": {
+        "columns": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "elevations_m": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "south_m": {
+          "description": "North coordinate of the south-west post.",
+          "format": "double",
+          "type": "number"
+        },
+        "spacing_m": {
+          "description": "Distance between neighbouring posts, East and North.",
+          "format": "double",
+          "type": "number"
+        },
+        "west_m": {
+          "description": "East coordinate of the south-west post.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "columns",
+        "elevations_m",
+        "rows",
+        "south_m",
+        "spacing_m",
+        "west_m"
+      ],
+      "type": "object"
     },
     "Vec3": {
       "additionalProperties": false,
@@ -865,6 +1079,17 @@
         "$ref": "#/definitions/Target"
       },
       "type": "array"
+    },
+    "terrain": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/TerrainGrid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Ground heights, required by the `itm` propagation model."
     },
     "timestamp_ms": {
       "format": "uint64",

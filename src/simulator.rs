@@ -37,11 +37,16 @@ pub fn run_sigint(scenario: &Scenario) -> Result<SigintRun> {
         .ok_or_else(|| SimError::InvalidArgument("scenario has no sigint_job".into()))?;
     let emitter = scenario.emitter(&job.emitter_id)?;
     let receiver = scenario.receiver(&job.receiver_id)?;
+    let propagation = scenario.link_propagation(
+        emitter.state.position_enu_m,
+        receiver.state.position_enu_m,
+        emitter.center_frequency_hz,
+    )?;
     let simulation = simulate_iq(
         emitter,
         receiver,
         scenario.environment,
-        scenario.propagation,
+        propagation,
         scenario.timestamp_ms,
         job.samples,
         scenario.seed,
@@ -62,13 +67,20 @@ pub fn run_cuas(scenario: &Scenario) -> Result<CuasRun> {
     let sensor = scenario.receiver(&job.sensor_id)?;
     let target = scenario.target(&job.target_id)?;
 
+    let link = |frequency_hz| {
+        scenario.link_propagation(
+            sensor.state.position_enu_m,
+            target.state.position_enu_m,
+            frequency_hz,
+        )
+    };
     let mut radar_rng = DeterministicRng::new(scenario.seed ^ RADAR_RNG_DOMAIN);
     let radar_measurement = simulate_monostatic_radar_with_propagation(
         sensor.state,
         target,
         &job.radar,
         scenario.environment,
-        scenario.propagation,
+        link(job.radar.carrier_frequency_hz)?,
         &mut radar_rng,
     )?;
     let recorded_scenario =
@@ -81,7 +93,7 @@ pub fn run_cuas(scenario: &Scenario) -> Result<CuasRun> {
             target,
             config,
             scenario.environment,
-            scenario.propagation,
+            link(config.carrier_frequency_hz)?,
             &mut isac_rng,
         )?;
         let out = cuas_isac_scenario(

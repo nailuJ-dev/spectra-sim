@@ -27,6 +27,7 @@ pub mod scientific_validation;
 pub mod sensing_targets;
 pub mod simulator;
 pub mod space;
+pub mod terrain;
 pub mod validity;
 pub mod viz;
 pub mod water;
@@ -57,6 +58,7 @@ pub use schema::{
 pub use sensing_targets::*;
 pub use simulator::*;
 pub use space::*;
+pub use terrain::*;
 pub use validity::*;
 pub use water::*;
 pub use world::*;

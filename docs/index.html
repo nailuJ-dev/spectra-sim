@@ -81,7 +81,7 @@
 <h1>spectra-sim documentation</h1>
 <p class="lead">A deterministic, physics-based simulator for RF sensing: I/Q captures, monostatic radar and ISAC measurements, propagation through water and layered media, and satellite pass prediction.</p>
 <p>The simulation core is written in Rust. It is driven from a command line, from Python bindings or as a Rust library. The same input and seed produce the same output on the same build.</p>
-<p>This page describes the <code>main</code> branch: version 0.6.0 plus the changes listed under "Unreleased" in the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a>.</p>
+<p>This page describes the <code>main</code> branch: version 0.7.0, not yet released, with the changes listed under "0.7.0" in the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a>.</p>
 <p class="note">All data produced by spectra-sim is synthetic. No model has been calibrated against field measurements, so results do not establish real-world detection or classification performance.</p>
 </section>
 
@@ -182,6 +182,10 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 </tbody>
 </table></div>
 <p><code>antenna</code> holds <code>gain_dbi</code>, <code>polarization_loss_db</code>, <code>cable_loss_db</code> and an optional <code>pattern</code>. <code>state</code> holds <code>position_enu_m</code>, <code>velocity_enu_mps</code> (objects with <code>x</code>, <code>y</code>, <code>z</code>), <code>roll_deg</code>, <code>pitch_deg</code> and <code>yaw_deg</code>. Each entity list holds at most 4,096 entries.</p>
+<h3>Terrain and sensing targets</h3>
+<p><code>"propagation": {"kind": "itm", ...}</code> computes each link with the Irregular Terrain Model over <code>terrain</code>, a regular grid of ground heights in the East-North plane: <code>west_m</code>, <code>south_m</code>, <code>spacing_m</code>, <code>columns</code>, <code>rows</code> and <code>elevations_m</code> (row by row from the south, each row from the west), in the datum of <code>origin.altitude_m</code>. The excess loss <i>A</i> = <i>L</i><sub>ITM</sub> &minus; <i>L</i><sub>free space</sub> of the link is added once one way and twice for the radar.</p>
+<p>A target with <code>sensing_model</code> (<code>uav_small</code>, <code>uav_large</code>, <code>human</code>, <code>human_directional</code>, <code>vehicle</code>, <code>agv</code>) uses the 3GPP TR 38.901 RCS instead of <code>rcs_m2</code>. See the <code>cuas_uav_terrain</code> example.</p>
+
 <h3>Waveforms</h3>
 <div class="table"><table>
 <thead><tr><th><code>kind</code></th><th>Parameters</th><th>Baseband signal</th></tr></thead>
@@ -233,10 +237,12 @@ iq = np.load("out/iq_capture.npy")</code></pre>
 <pre class="eq"><code>d_r = sqrt(d_h² + (z_tx + z_rx)²)
 h   = exp(−j 2π d / λ) + Γ (d / d_r) exp(−j 2π d_r / λ)
 model term [dB] = −10 log10(|h|²)</code></pre></li>
+<li><b><code>itm</code></b>: the Irregular Terrain Model over the scenario terrain, described below.</li>
+<li><b><code>fixed_excess</code></b>: a given one-way loss <code>excess_loss_db</code> relative to free space.</li>
 <li><b><code>rician</code></b>: with K = 10<sup>k_factor_db/10</sup>, a line-of-sight term of power K/(K+1) plus complex Gaussian scatter of total power 1/(K+1), so the mean power is 1. A Gaussian shadowing term in dB with standard deviation <code>shadowing_std_db</code> is added to the loss.</li>
 </ul>
 <h3>Irregular Terrain Model</h3>
-<p>The Rust function <code>itm_point_to_point</code> computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), point-to-point mode, for 20 MHz to 20 GHz and antenna heights of 0.5 m to 3,000 m. It is a Rust translation (2026-12-24) of the <a href="https://github.com/NTIA/itm">ITM software</a> created by NTIA, provided without warranty. Scenario files cannot select it yet, and no terrain is downloaded.</p>
+<p>The Rust function <code>itm_point_to_point</code> computes the basic transmission loss over a terrain profile with the NTIA Irregular Terrain Model (Longley-Rice), point-to-point mode, for 20 MHz to 20 GHz and antenna heights of 0.5 m to 3,000 m. It is a Rust translation (2026-12-24) of the <a href="https://github.com/NTIA/itm">ITM software</a> created by NTIA, provided without warranty. In a scenario, select it with <code>"kind": "itm"</code>. No terrain is downloaded.</p>
 <h3>Doppler</h3>
 <pre class="eq"><code>one-way link:      f_D [Hz] = −v_r / λ
 monostatic radar:  f_D [Hz] = −2 v_r / λ</code></pre>
@@ -291,7 +297,7 @@ N [dBm] = 10 log10(1000 N)</code></pre>
 </table></div>
 <p>For an aperture shorter than 0.5 λ the model uses 0.5 λ, and asin is evaluated on at most 1.</p>
 <h3>3GPP sensing target RCS</h3>
-<p>The Rust type <code>SensingTargetModel</code> gives the radar cross-section of the single scattering point targets of ETSI TR 138 901 V19.5.0, clause 7.9.2: small and large UAV, human, vehicle and AGV, monostatic and bistatic. Scenario files do not select it yet; <code>cuas</code> still uses <code>rcs_m2</code>.</p>
+<p>The Rust type <code>SensingTargetModel</code> gives the radar cross-section of the single scattering point targets of ETSI TR 138 901 V19.5.0, clause 7.9.2: small and large UAV, human, vehicle and AGV, monostatic and bistatic. In a scenario, set <code>sensing_model</code> on the target.</p>
 <pre class="eq"><code>RCS [dBsm] = 10 log10(σ_M σ_D) + 10 log10(σ_S)
 10 log10(σ_S): Gaussian, std s [dB], mean −ln(10) s² / 20, at most mean + 3 s</code></pre>
 <h3>Micro-Doppler</h3>
@@ -474,7 +480,7 @@ cargo test --all-targets --all-features</code></pre>
 <p>Each <code>sigint</code> and <code>cuas</code> run writes <code>validity_report.md</code>, listing the models the scenario exercises with their maturity, reference and caveats. The overall quality is the worst of <code>VALIDATED</code>, <code>VALIDATED_WITH_WARNINGS</code>, <code>EXTRAPOLATED</code>, <code>EXPERIMENTAL</code> and <code>INVALID</code>. Maturity describes documented assumptions, not a measurement campaign.</p>
 <p>Current limits:</p>
 <ul>
-<li>Scenario propagation is analytical: no terrain, buildings or diffraction, and ground is flat.</li>
+<li>Terrain is used only by the <code>itm</code> model, whose validated paths are longer than 1 km. Other models assume flat ground. Buildings are not modelled.</li>
 <li>Multipath in a capture is static and flat across the band.</li>
 <li>The OFDM waveform has no data modulation and no cyclic prefix.</li>
 <li>The radar cross-section has no aspect or frequency dependence.</li>

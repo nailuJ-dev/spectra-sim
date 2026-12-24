@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AntennaPatternModel, Result, SimError, Vec3};
+use crate::{
+    AntennaPatternModel, ItmClimate, ItmPolarization, ItmVariabilityMode, Result,
+    SensingTargetModel, SimError, TerrainGrid, Vec3,
+};
 
 const MAX_ENTITIES: usize = 4_096;
 const MAX_TEXT: usize = 4_096;
@@ -248,6 +251,10 @@ pub struct Target {
     pub rf_burstiness: f32,
     pub angular_rate_dps: f32,
     pub cooperative_identity: Option<CooperativeIdentity>,
+    /// 3GPP TR 38.901 RCS model. When set, it replaces `rcs_m2` with a value
+    /// that depends on the direction of the sensor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensing_model: Option<SensingTargetModel>,
 }
 
 impl Target {
@@ -342,6 +349,27 @@ pub enum PropagationModel {
         k_factor_db: f64,
         shadowing_std_db: f64,
     },
+    /// NTIA Irregular Terrain Model, point-to-point mode, over the profile cut
+    /// from `Scenario::terrain` below each link. See
+    /// [`Scenario::link_propagation`].
+    Itm {
+        polarization: ItmPolarization,
+        climate: ItmClimate,
+        /// Refractivity at sea level, in N-units.
+        surface_refractivity: f64,
+        /// Relative permittivity of the ground.
+        ground_permittivity: f64,
+        ground_conductivity_s_per_m: f64,
+        variability_mode: ItmVariabilityMode,
+        time_percent: f64,
+        location_percent: f64,
+        situation_percent: f64,
+    },
+    /// One-way loss relative to free space that was obtained elsewhere
+    /// (measurement, external tool). Negative values are a gain.
+    FixedExcess {
+        excess_loss_db: f64,
+    },
 }
 
 impl PropagationModel {
@@ -356,6 +384,32 @@ impl PropagationModel {
                 return Err(SimError::InvalidArgument(
                     "shadowing_std_db must be non-negative".into(),
                 ));
+            }
+        }
+        if let Self::FixedExcess { excess_loss_db } = self {
+            finite(*excess_loss_db)?;
+        }
+        // The ITM parameters are range checked against the link they are used
+        // on; only non-finite values can be rejected without one.
+        if let Self::Itm {
+            surface_refractivity,
+            ground_permittivity,
+            ground_conductivity_s_per_m,
+            time_percent,
+            location_percent,
+            situation_percent,
+            ..
+        } = self
+        {
+            for value in [
+                surface_refractivity,
+                ground_permittivity,
+                ground_conductivity_s_per_m,
+                time_percent,
+                location_percent,
+                situation_percent,
+            ] {
+                finite(*value)?;
             }
         }
         Ok(())
@@ -539,6 +593,9 @@ pub struct Scenario {
     pub origin: Origin,
     pub environment: Environment,
     pub propagation: PropagationModel,
+    /// Ground heights, required by the `itm` propagation model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<TerrainGrid>,
     pub emitters: Vec<Emitter>,
     pub receivers: Vec<Receiver>,
     pub targets: Vec<Target>,
@@ -556,6 +613,15 @@ impl Scenario {
         self.origin.validate()?;
         self.environment.validate()?;
         self.propagation.validate()?;
+        match &self.terrain {
+            Some(terrain) => terrain.validate()?,
+            None if matches!(self.propagation, PropagationModel::Itm { .. }) => {
+                return Err(SimError::InvalidArgument(
+                    "the itm propagation model needs a terrain grid".into(),
+                ));
+            }
+            None => {}
+        }
         if self.emitters.len() > MAX_ENTITIES
             || self.receivers.len() > MAX_ENTITIES
             || self.targets.len() > MAX_ENTITIES

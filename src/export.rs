@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    cuas_reference_features, effective_directional_gain_dbi, link_budget, thermal_noise_dbm,
-    DeterministicRng, IsacMeasurement, Origin, RadarMeasurement, Result, Scenario,
-    SigintSimulation, SimError, Target, TargetKind, Vec3,
+    cuas_reference_features, db_to_linear, effective_directional_gain_dbi, link_budget,
+    thermal_noise_dbm, DeterministicRng, IsacMeasurement, Origin, RadarMeasurement, Result,
+    Scenario, SensingTargetModel, SigintSimulation, SimError, Target, TargetKind, Vec3,
 };
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -152,6 +152,7 @@ pub fn cuas_recorded_scenario(
         measurement,
         radar.bandwidth_hz * radar.coherent_time_s,
         radar.coherent_time_s,
+        target.sensing_model,
     )?;
     let candidate = observed_candidate(scenario, sensor_id, measurement)?;
     let cooperative_tracks = cooperative_tracks(scenario, target)?;
@@ -200,6 +201,7 @@ pub fn cuas_isac_scenario(
         // The cyclic prefix lengthens the dwell but adds no processed energy.
         bandwidth_hz * measurement.symbols as f64 / measurement.subcarrier_spacing_hz,
         measurement.coherent_time_s,
+        target.sensing_model,
     )?;
     let candidate = observed_candidate(scenario, infrastructure_id, &observed)?;
     let features = cuas_reference_features(
@@ -231,7 +233,8 @@ pub fn cuas_isac_scenario(
 /// Turns a noise-free radar solution into one simulated dwell.
 ///
 /// * Swerling I: the radar cross-section seen during the dwell is exponentially
-///   distributed around the target mean, which scales power, SNR and RCS.
+///   distributed around the target mean, which scales power, SNR and RCS. A
+///   target with a 3GPP sensing model uses its log-normal fluctuation instead.
 /// * Ideal coherent integration raises the single-pulse SNR by the
 ///   time-bandwidth product `B * T`.
 /// * Range, radial velocity and angle errors are Gaussian, with the usual
@@ -244,10 +247,19 @@ fn observe(
     truth: &RadarMeasurement,
     time_bandwidth: f64,
     coherent_time_s: f64,
+    sensing_model: Option<SensingTargetModel>,
 ) -> Result<RadarMeasurement> {
     let mut rng = DeterministicRng::new(scenario.seed ^ 0x4F42_5345_5256_4544);
-    let fluctuation = (-(1.0 - rng.unit_f64()).ln()).max(1.0e-6);
-    let fluctuation_db = 10.0 * fluctuation.log10();
+    let (fluctuation, fluctuation_db) = match sensing_model {
+        Some(model) => {
+            let db = model.draw_fluctuation_db(&mut rng)?;
+            (db_to_linear(db), db)
+        }
+        None => {
+            let linear = (-(1.0 - rng.unit_f64()).ln()).max(1.0e-6);
+            (linear, 10.0 * linear.log10())
+        }
+    };
     let integrated_snr =
         10.0_f64.powf(f64::from(truth.snr_db) / 10.0) * time_bandwidth * fluctuation;
     // Below 0 dB the accuracy law no longer holds: keep errors at one cell or less.
@@ -393,7 +405,11 @@ fn rf_energy_proxy(scenario: &Scenario, sensor_id: &str, target: &Target) -> Res
         sensor.state,
         frequency_hz,
         scenario.environment,
-        scenario.propagation,
+        scenario.link_propagation(
+            target.state.position_enu_m,
+            sensor.state.position_enu_m,
+            frequency_hz,
+        )?,
         &mut rng,
     )?;
     let received_dbm = budget.received_power_dbm;
