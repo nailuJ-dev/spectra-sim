@@ -60,6 +60,12 @@ TR 38.901 clause 7.9.2 writes the radar cross-section as `sigma_M sigma_D sigma_
 
 The tables and formulas follow the Sionna RT 2.2.1 implementation, against which the tests compare `sigma_M sigma_D`. They have not yet been checked line by line against the ETSI publication.
 
+## Irregular terrain
+
+`itm_point_to_point` translates the point-to-point mode of the NTIA Irregular Terrain Model. The profile gives the horizons, effective antenna heights and the terrain irregularity `delta h`; the reference attenuation is then a line-of-sight, diffraction or troposcatter value, and the variability model adds the climate, time, location and situation statistics. The basic transmission loss is that attenuation plus `32.45 + 20 log10(f/MHz) + 20 log10(d/km)` dB, between isotropic antennas.
+
+The inputs are limited to antenna heights of 0.5 m to 3000 m, 20 MHz to 20 GHz and a sea level refractivity of 250 to 400 N-units. The tests compare the result with the NTIA C++ implementation on 400 random paths, to a relative difference of 1e-6, and with the test vectors NTIA publishes.
+
 ## Micro-Doppler
 
 For rotating targets, the reference model derives rotor-tip speed from rotor radius and RPM, applies a simple rotor-plane aspect weighting, and converts the result to a round-trip Doppler span. `doppler_spread_hz` is the one-sided maximum tip Doppler shift, so blade returns occupy plus or minus that value around the body line. This is deliberately a compact model: blade scattering, blade flex, harmonics, body/rotor occlusion and calibrated aspect-dependent RCS require a high-fidelity electromagnetic backend or measurement calibration.
