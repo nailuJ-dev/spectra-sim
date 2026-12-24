@@ -1,0 +1,208 @@
+//! Studio routes. Every computation goes through the public library, so the
+//! page shows the same numbers as the command line.
+
+use serde_json::{json, Value};
+use spectra_sim::report::scenario_validity_ledger;
+use spectra_sim::viz::{constellation_svg, spectrogram_svg, spectrum_svg};
+use spectra_sim::{run_cuas, run_sigint, Result, Scenario, SimError};
+
+use super::http::Request;
+use crate::cli::examples;
+
+/// Largest capture the studio generates, to keep the page responsive.
+const MAX_STUDIO_SAMPLES: usize = 1 << 20;
+const FFT_LEN: usize = 256;
+
+const INDEX_HTML: &str = include_str!("ui/index.html");
+const APP_JS: &str = include_str!("ui/app.js");
+const STYLE_CSS: &str = include_str!("ui/style.css");
+
+pub struct Response {
+    pub status: u16,
+    pub content_type: &'static str,
+    pub body: Vec<u8>,
+}
+
+fn json_response(status: u16, value: &Value) -> Response {
+    Response {
+        status,
+        content_type: "application/json",
+        body: value.to_string().into_bytes(),
+    }
+}
+
+pub fn error_response(status: u16, message: &str) -> Response {
+    json_response(status, &json!({ "error": message }))
+}
+
+fn asset(content_type: &'static str, body: &str) -> Response {
+    Response {
+        status: 200,
+        content_type,
+        body: body.as_bytes().to_vec(),
+    }
+}
+
+/// Rejects requests that did not come from the studio page itself. The server
+/// only listens on the loopback interface; the `Host` check blocks DNS
+/// rebinding and the content type and `Origin` checks block other web pages.
+fn refuse_foreign(request: &Request, port: u16) -> Option<Response> {
+    let allowed = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
+    if !request
+        .host
+        .as_ref()
+        .is_some_and(|host| allowed.contains(host))
+    {
+        return Some(error_response(403, "unexpected Host header"));
+    }
+    if request.method == "POST" {
+        if let Some(origin) = &request.origin {
+            if !allowed.iter().any(|a| *origin == format!("http://{a}")) {
+                return Some(error_response(403, "unexpected Origin header"));
+            }
+        }
+        if !request
+            .content_type
+            .as_ref()
+            .is_some_and(|t| t.starts_with("application/json"))
+        {
+            return Some(error_response(415, "Content-Type must be application/json"));
+        }
+    }
+    None
+}
+
+pub fn handle(request: &Request, port: u16) -> Response {
+    if let Some(refusal) = refuse_foreign(request, port) {
+        return refusal;
+    }
+    let path = request.path.as_str();
+    match (request.method.as_str(), path) {
+        ("GET", "/") => asset("text/html; charset=utf-8", INDEX_HTML),
+        ("GET", "/app.js") => asset("text/javascript; charset=utf-8", APP_JS),
+        ("GET", "/style.css") => asset("text/css; charset=utf-8", STYLE_CSS),
+        ("GET", "/api/examples") => {
+            // `randomization` configures `randomize`; it is not a scenario.
+            let names: Vec<_> = examples::list()
+                .into_iter()
+                .filter(|name| *name != "randomization")
+                .collect();
+            json_response(200, &json!({ "examples": names }))
+        }
+        ("GET", _) if path.starts_with("/api/examples/") => {
+            match examples::show(&path["/api/examples/".len()..]) {
+                Ok(text) => asset("application/json", text),
+                Err(error) => error_response(404, &error.to_string()),
+            }
+        }
+        ("POST", "/api/run") => match run(&request.body) {
+            Ok(value) => json_response(200, &value),
+            Err(error) => error_response(400, &error.to_string()),
+        },
+        (_, "/" | "/app.js" | "/style.css" | "/api/run" | "/api/examples") => {
+            error_response(405, "method not allowed")
+        }
+        _ => error_response(404, "not found"),
+    }
+}
+
+/// Runs every job the scenario declares.
+fn run(body: &[u8]) -> Result<Value> {
+    let scenario: Scenario = serde_json::from_slice(body)?;
+    scenario.validate()?;
+    if scenario.sigint_job.is_none() && scenario.cuas_job.is_none() {
+        return Err(SimError::InvalidArgument(
+            "scenario declares neither sigint_job nor cuas_job".into(),
+        ));
+    }
+    let ledger = scenario_validity_ledger(&scenario);
+    let mut out = json!({
+        "validity": { "quality": ledger.quality(), "ledger": ledger },
+    });
+
+    if let Some(job) = &scenario.sigint_job {
+        if job.samples > MAX_STUDIO_SAMPLES {
+            return Err(SimError::DimensionLimit {
+                actual: job.samples,
+                max: MAX_STUDIO_SAMPLES,
+            });
+        }
+        let run = run_sigint(&scenario)?;
+        let capture = &run.simulation.capture;
+        // Short captures use the longest power-of-two window that fits.
+        let fft = FFT_LEN.min((capture.samples.len() + 1).next_power_of_two() / 2);
+        let mut plots = json!({ "constellation": constellation_svg(capture, 4_000) });
+        if fft >= 2 {
+            plots["spectrum"] = Value::String(spectrum_svg(capture, fft)?);
+            plots["spectrogram"] = Value::String(spectrogram_svg(capture, fft, fft / 2, 20_000)?);
+        }
+        out["sigint"] = json!({
+            "truth": run.simulation.truth,
+            "output_sha256": run.manifest.output_sha256,
+            "plots": plots,
+        });
+    }
+
+    if scenario.cuas_job.is_some() {
+        let run = run_cuas(&scenario)?;
+        out["cuas"] = json!({
+            "radar_truth": run.radar_measurement,
+            "sensor_frame": run.recorded_scenario,
+            "isac_truth": run.isac_measurement,
+            "output_sha256": run.manifest.output_sha256,
+        });
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(method: &str, path: &str, body: &[u8]) -> Request {
+        Request {
+            method: method.into(),
+            path: path.into(),
+            host: Some("127.0.0.1:80".into()),
+            origin: None,
+            content_type: Some("application/json".into()),
+            body: body.to_vec(),
+        }
+    }
+
+    #[test]
+    fn refuses_foreign_hosts_origins_and_form_posts() {
+        let mut rebinding = request("GET", "/api/examples", b"");
+        rebinding.host = Some("attacker.example:80".into());
+        assert_eq!(handle(&rebinding, 80).status, 403);
+
+        let mut cross_site = request("POST", "/api/run", b"{}");
+        cross_site.origin = Some("https://attacker.example".into());
+        assert_eq!(handle(&cross_site, 80).status, 403);
+
+        let mut form = request("POST", "/api/run", b"{}");
+        form.content_type = Some("text/plain".into());
+        assert_eq!(handle(&form, 80).status, 415);
+    }
+
+    #[test]
+    fn every_embedded_scenario_runs() {
+        for name in examples::list() {
+            if name == "randomization" {
+                continue;
+            }
+            let body = examples::show(name).expect("example");
+            let response = handle(&request("POST", "/api/run", body.as_bytes()), 80);
+            assert_eq!(response.status, 200, "{name}");
+            let value: Value = serde_json::from_slice(&response.body).expect("json");
+            assert!(value["sigint"].is_object() || value["cuas"].is_object());
+            assert!(value["validity"]["ledger"]["models"].is_array());
+        }
+    }
+
+    #[test]
+    fn invalid_scenarios_are_reported_not_run() {
+        let response = handle(&request("POST", "/api/run", b"{\"schema_version\":1}"), 80);
+        assert_eq!(response.status, 400);
+    }
+}

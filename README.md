@@ -33,6 +33,23 @@ spectra-sim sweep sigint_urban.json --kind sigint --seeds 0..16 --out out/sweep
 
 `examples list` also shows `randomization`: that is a randomization config (use it with `randomize` or `sweep --randomization`), not a scenario, so `validate` rejects it. `sigint` writes `iq_capture.json`, `truth.json`, `sigint_scenario.json`, `replay_manifest.json` and `validity_report.md` into `--out`; `sweep` writes one `seed_<n>/` directory per seed plus a `sweep_manifest.json` index of per-seed output hashes. `replay` exits 2 and names the reason when the scenario, simulator version, output schema or output hash differs from the manifest. Exit codes: 0 success, 2 invalid input, 3 I/O error. See [`docs/SDK_INTEGRATION.md`](docs/SDK_INTEGRATION.md) for the file contracts and JSON Schemas.
 
+### Spectra Studio
+
+`spectra-sim studio` serves a local web page to edit, run and inspect scenarios:
+
+```bash
+spectra-sim studio              # http://127.0.0.1:8787
+spectra-sim studio --port 0     # pick a free port
+```
+
+![Spectra Studio showing a counter-UAS scenario with its simulated measurement next to the truth](docs/images/spectra-studio.png)
+
+* Load an embedded example or a scenario file, edit the JSON, and drag emitters, receivers and targets on a local east-north map.
+* Run the `sigint_job` and `cuas_job` of the scenario: signal truth, constellation, spectrum and spectrogram, or the radar measurement next to the truth.
+* Read the validity report of the models the scenario uses, and save the edited scenario.
+
+The page calls the same library functions as the command line. The server listens on the loopback interface only, refuses requests from other hosts or web pages, loads nothing from the internet and keeps nothing on disk. Studio runs are limited to 1048576 samples and request bodies to 1 MiB.
+
 ### Formats
 
 | Format | Files | Content |
@@ -66,7 +83,7 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | `free_space` propagation | all jobs | validated reference | closed-form Friis equation |
 | `two_ray`, `rician` propagation | all jobs | validated with warnings | idealised, not calibrated against measurements |
 | waveform synthesis (tone, pulse train, OFDM) | SIGINT | validated reference | analytic complex baseband |
-| `thermal_noise_ktb` | SIGINT | validated reference | kTB with noise figure |
+| `thermal_noise_ktb` | SIGINT | validated reference | `k (T + 290 K (F - 1)) B`, noise figure defined at 290 K |
 | `receiver_impairments` | SIGINT | validated with warnings | behavioural CFO, phase noise, IQ imbalance, AGC, ADC; not calibrated against hardware |
 | antenna patterns | all jobs | isotropic: validated reference; Gaussian, elliptical, tabulated: validated with warnings | analytic main-lobe approximations / user-supplied tables |
 | `monostatic_radar_equation`, `array_angle_resolution` | C-UAS | validated reference | closed form |
@@ -86,6 +103,15 @@ The config names the TLE, the ground station (WGS-84 latitude, longitude, height
 
 Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kvn` or `.xml`) to propagate a CCSDS OMM, which also covers catalog numbers above 99999.
 
+## Unreleased
+
+* Spectra Studio (`spectra-sim studio`).
+* Physics fixes: sampled noise level, AGC, layered media, Fresnel refraction, Nyquist checks, UT1-UTC across leap seconds. Numeric outputs differ from 0.6.0.
+* C-UAS sensor frames are simulated measurements (Swerling I fluctuation and estimation errors) instead of copies of the truth.
+* `space-pass` accepts a CCSDS OMM and, on request, the `finals2000A` prediction rows.
+
+See [`CHANGELOG.md`](CHANGELOG.md) for details.
+
 ## What's new in 0.6.0
 
 Generic execution contracts, bounded artifact I/O, a monitored synchronous SDK pipeline and concurrent performance qualification. See [SDK integration](docs/SDK_INTEGRATION.md), [artifact I/O](docs/ARTIFACT_IO.md) and [execution benchmarks](docs/EXECUTION_BENCHMARK.md). These APIs are for trusted application directories and cooperative callbacks; declared reservations are not OS quotas. Release availability is determined by the actual successful tag workflow.
@@ -104,6 +130,7 @@ Command-line `validate`, `examples`, `replay`, `sweep`, `plot` and `schema`; `.n
 * `space-pass` reads the EOP file you provide and downloads nothing; its Doppler is first order (no relativistic terms) and SGP4 accuracy limits the absolute geometry.
 * Release binaries are built on GitHub's `ubuntu-latest`, `macos-latest` (Apple silicon, so no Intel macOS binary) and `windows-latest` runners; the Linux binary links the runner's glibc.
 * The `sigint-run` / `cuas-run` JSON Schemas describe in-memory run results, not a single file written by the CLI.
+* C-UAS estimation errors follow the Cramer-Rao style law `resolution / sqrt(2 SNR)`. At high integrated SNR they are far smaller than the biases, clutter and calibration errors of a real radar, which are not modelled, and no detection threshold is applied.
 * The Python package is not published to PyPI; build it from source (see above).
 
 ## What it does
