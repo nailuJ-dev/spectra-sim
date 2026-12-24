@@ -24,16 +24,14 @@ fn point(t_s: f64, x: f64, y: f64) -> Waypoint {
 fn waypoints_give_position_velocity_and_heading() {
     let scenario = example();
     let initial = scenario.targets[0].state;
-    let scene = Scene {
-        duration_s: 30.0,
-        step_s: 1.0,
-        trajectories: vec![Trajectory {
+    let scene = {
+        let mut scene = Scene::new(30.0, 1.0);
+        scene.trajectories = vec![Trajectory {
             kind: EntityKind::Target,
             id: "drone-01".into(),
             waypoints: vec![point(10.0, 0.0, 0.0), point(20.0, 100.0, 0.0)],
-        }],
-        radar: None,
-        capture: None,
+        }];
+        scene
     };
     let at = |t| scene.state_at(EntityKind::Target, "drone-01", initial, t);
     assert_eq!(at(0.0).position_enu_m.x, 0.0);
@@ -62,13 +60,7 @@ fn a_single_link_matches_the_capture_simulation() {
     let mut scenario = example();
     scenario.emitters.truncate(1);
     scenario.targets.clear();
-    scenario.scene = Some(Scene {
-        duration_s: 0.0,
-        step_s: 1.0,
-        trajectories: Vec::new(),
-        radar: None,
-        capture: None,
-    });
+    scenario.scene = Some(Scene::new(0.0, 1.0));
     let link = &run_scene(&scenario).unwrap().steps[0].links[0];
     let capture = simulate_iq(
         &scenario.emitters[0],
@@ -139,16 +131,10 @@ fn two_tones() -> Scenario {
         emitter.waveform = Waveform::ContinuousTone { offset_hz: 0.0 };
         emitter.bandwidth_hz = 1.0e6;
     }
-    scenario.scene = Some(Scene {
-        duration_s: 0.0,
-        step_s: 1.0,
-        trajectories: Vec::new(),
-        radar: None,
-        capture: Some(SceneCaptureSpec {
-            receiver_id: "site-01".into(),
-            center_frequency_hz: 2.4385e9,
-            samples: 4096,
-        }),
+    scenario.scene = Some({
+        let mut scene = Scene::new(0.0, 1.0);
+        scene.capture = Some(SceneCaptureSpec::new("site-01", 2.4385e9, 4096));
+        scene
     });
     scenario
 }

@@ -18,11 +18,11 @@ fn scenario(buildings: Vec<Building>, reflections: bool) -> Scenario {
 }
 
 fn block(west: f64, south: f64, east: f64, north: f64, height_m: f64) -> Building {
-    Building {
-        footprint_enu_m: vec![[west, south], [east, south], [east, north], [west, north]],
+    Building::new(
+        vec![[west, south], [east, south], [east, north], [west, north]],
         height_m,
-        material: BuildingMaterial::Metal,
-    }
+        BuildingMaterial::Metal,
+    )
 }
 
 fn point(x: f64, y: f64, z: f64) -> Vec3 {
@@ -113,10 +113,9 @@ fn terminals_inside_a_building_are_rejected() {
 #[test]
 fn extrapolated_materials_are_reported() {
     let mut city = scenario(Vec::new(), true);
-    city.buildings = vec![Building {
-        material: BuildingMaterial::Concrete,
-        ..block(500.0, 500.0, 510.0, 510.0, 5.0)
-    }];
+    let mut far = block(500.0, 500.0, 510.0, 510.0, 5.0);
+    far.material = BuildingMaterial::Concrete;
+    city.buildings = vec![far];
     city.cuas_job
         .as_mut()
         .expect("job")

@@ -13,6 +13,7 @@ const ISAC_RNG_DOMAIN: u64 = 0x4953_4143_5F56_3101;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SigintRun {
     pub simulation: SigintSimulation,
     pub manifest: ReplayManifest,
@@ -21,6 +22,7 @@ pub struct SigintRun {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CuasRun {
     pub radar_measurement: RadarMeasurement,
     pub recorded_scenario: GoldenCuasScenarioOut,

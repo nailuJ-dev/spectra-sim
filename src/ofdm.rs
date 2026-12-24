@@ -14,6 +14,7 @@ const MAX_BER_BITS: usize = 20_000_000;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Modulation {
     Bpsk,
     Qpsk,

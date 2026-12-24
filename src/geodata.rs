@@ -20,6 +20,7 @@ fn invalid(message: impl std::fmt::Display) -> SimError {
 
 /// Buildings read from a GeoJSON file.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ImportedBuildings {
     pub buildings: Vec<Building>,
     /// Buildings that had no height and got the default.

@@ -88,3 +88,5 @@ Target users: drone detection, radio data for machine learning, radio coverage.
 | 0.9.0 | Coverage maps, OFDM with QAM and cyclic prefix, basic SigMF annotations |
 | 0.10.0 | Drone detection: micro-Doppler, CFAR, Pd/Pfa |
 | 1.0.0 | Stable public interfaces and complete documentation |
+
+Versions 0.7.0 to 0.10.0 were not tagged; their content ships in 1.0.0.

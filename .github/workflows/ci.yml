@@ -83,15 +83,15 @@ jobs:
         run: |
           set -euo pipefail
           unpack="$(mktemp -d)"
-          tar -xzf target/package/spectra-sim-0.8.0.crate -C "$unpack"
-          cargo install --locked --path "$unpack/spectra-sim-0.8.0" --root "$unpack/install"
-          test "$("$unpack/install/bin/spectra-sim" --version)" = "spectra-sim 0.8.0"
+          tar -xzf target/package/spectra-sim-1.0.0.crate -C "$unpack"
+          cargo install --locked --path "$unpack/spectra-sim-1.0.0" --root "$unpack/install"
+          test "$("$unpack/install/bin/spectra-sim" --version)" = "spectra-sim 1.0.0"
           "$unpack/install/bin/spectra-sim" examples list
       - name: Build and smoke-test local container
         run: |
           set -euo pipefail
           docker build --build-arg SPECTRA_SOURCE_REVISION="$GITHUB_SHA" -t spectra-sim:qualification .
-          test "$(docker run --rm --network none spectra-sim:qualification --version)" = "spectra-sim 0.8.0"
+          test "$(docker run --rm --network none spectra-sim:qualification --version)" = "spectra-sim 1.0.0"
           docker run --rm --network none spectra-sim:qualification examples list
       - run: python3 -m unittest discover -s tools/tests -v
       - run: cargo metadata --locked --format-version 1 > cargo-dependency-inventory.json
@@ -99,7 +99,7 @@ jobs:
         with:
           name: package-qualification
           path: |
-            target/package/spectra-sim-0.8.0.crate
+            target/package/spectra-sim-1.0.0.crate
             cargo-dependency-inventory.json
           if-no-files-found: error
 
@@ -174,14 +174,14 @@ jobs:
           VIRTUAL_ENV: ${{ github.workspace }}/.venv-bindings
       - run: .venv-bindings/bin/pytest bindings/python/tests
       - run: .venv-bindings/bin/maturin build --release --locked -m bindings/python/Cargo.toml --out artifacts/wheels
-      - run: python3 tools/check_wheel.py artifacts/wheels 0.8.0
+      - run: python3 tools/check_wheel.py artifacts/wheels 1.0.0
       - name: Install the built wheel in a separate environment
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/spectra-wheel-smoke"
           "$RUNNER_TEMP/spectra-wheel-smoke/bin/pip" install --disable-pip-version-check artifacts/wheels/*.whl
           cd "$RUNNER_TEMP"
-          spectra-wheel-smoke/bin/python -c 'import spectra_sim; assert spectra_sim.__version__ == "0.8.0"'
+          spectra-wheel-smoke/bin/python -c 'import spectra_sim; assert spectra_sim.__version__ == "1.0.0"'
 
   supply-chain:
     runs-on: ubuntu-latest
@@ -212,11 +212,12 @@ jobs:
         run: |
           set -euo pipefail
           data="$(mktemp -d)"
-          printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar orekit-sidecar/target/spectra-orekit-sidecar-0.8.0.jar > "$data/health.json"
+          printf '%s\n' '{"op":"health"}' | OREKIT_DATA_DIR="$data" java -jar orekit-sidecar/target/spectra-orekit-sidecar-1.0.0.jar > "$data/health.json"
           python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["ok"] and r["dataConfigured"]' "$data/health.json"
 
-  # Compare against the exact 0.5.0 main baseline before this consolidation.
-  # This is now a blocking API compatibility gate; it does not prove behavioral compatibility.
+  # Compare against the commit that froze the 1.0 interfaces. `release-type:
+  # minor` rejects any breaking change, whatever the version number says.
+  # This is a blocking API gate; it does not prove behavioral compatibility.
   semver:
     runs-on: ubuntu-latest
     env:
@@ -231,7 +232,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2
         with:
-          baseline-rev: e4112c35bd027c0e2ac3e4c0b64cd0f60592202f
+          baseline-rev: 7bdcd05ec93a28fd89a96d855e538ff8820bfe54
+          release-type: minor
 
   # Measured line coverage of the root crate (cargo llvm-cov --all-features):
   # 78.36% of lines (6704 lines, 1451 missed). Gate = floor(78.36) - 2 = 76;

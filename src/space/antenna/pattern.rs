@@ -127,6 +127,7 @@ impl AntennaPattern for TabulatedAntennaPattern {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AntennaPatternModel {
     #[default]
     Isotropic,

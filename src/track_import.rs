@@ -12,6 +12,7 @@ use crate::{
 
 /// Where the positions come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TrackSource {
     /// Aircraft broadcasts; the targets become `aircraft`.
     Adsb,
@@ -21,6 +22,7 @@ pub enum TrackSource {
 
 /// What an import did.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct ImportSummary {
     pub tracks: usize,
     pub points: usize,

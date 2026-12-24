@@ -31,6 +31,7 @@ const MAX_CORNERS: usize = 200;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum BuildingMaterial {
     Concrete,
     Brick,
@@ -77,6 +78,7 @@ impl BuildingMaterial {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Building {
     /// Corners `[east, north]` in metres, in order, without repeating the first.
     pub footprint_enu_m: Vec<[f64; 2]>,
@@ -90,6 +92,14 @@ fn invalid(message: &str) -> SimError {
 }
 
 impl Building {
+    pub fn new(footprint_enu_m: Vec<[f64; 2]>, height_m: f64, material: BuildingMaterial) -> Self {
+        Self {
+            footprint_enu_m,
+            height_m,
+            material,
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         if !(3..=MAX_CORNERS).contains(&self.footprint_enu_m.len()) {
             return Err(invalid("a footprint needs 3 to 200 corners"));

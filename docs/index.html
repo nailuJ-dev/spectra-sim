@@ -79,9 +79,9 @@
 
 <section id="overview">
 <h1>spectra-sim documentation</h1>
-<p class="lead">A deterministic, physics-based simulator for RF sensing: I/Q captures, monostatic radar and ISAC measurements, propagation through water and layered media, and satellite pass prediction.</p>
+<p class="lead">A deterministic, physics-based simulator for RF sensing: I/Q captures, radar and ISAC measurements and detection, scenes that move over time, coverage maps over terrain and buildings, micro-Doppler signals, propagation through water and layered media, and satellite pass prediction.</p>
 <p>The simulation core is written in Rust. It is driven from a command line, from Python bindings or as a Rust library. The same input and seed produce the same output on the same build.</p>
-<p>This page describes the <code>main</code> branch: version 0.8.0, not yet released, with the changes listed under "0.8.0" in the <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a>.</p>
+<p>This page describes version 1.0.0. The <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/CHANGELOG.md">changelog</a> lists what changed, and <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/STABILITY.md">stability</a> says which interfaces later 1.x versions keep.</p>
 <p class="note">All data produced by spectra-sim is synthetic. No model has been calibrated against field measurements, so results do not establish real-world detection or classification performance.</p>
 </section>
 
@@ -115,6 +115,11 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>cuas_drone_isac</code></td><td>Drone seen by a radar and an OFDM ISAC configuration</td></tr>
 <tr><td><code>cuas_bird</code>, <code>cuas_aircraft_adsb</code>, <code>cuas_ship_ais</code></td><td>Other target classes, including cooperative identities</td></tr>
 <tr><td><code>cuas_directional_radar</code></td><td>Radar with directional antenna patterns</td></tr>
+<tr><td><code>sigint_ofdm_qam</code></td><td>CP-OFDM with QAM data</td></tr>
+<tr><td><code>cuas_uav_terrain</code>, <code>cuas_uav_urban</code></td><td>Small UAV behind a ridge (ITM), or among buildings</td></tr>
+<tr><td><code>scene_two_drones</code></td><td>Moving objects, detector and I/Q snapshots</td></tr>
+<tr><td><code>coverage_urban</code>, <code>coverage_reception</code>, <code>coverage_terrain</code></td><td>Emission and reception coverage, with buildings and a ridge</td></tr>
+<tr><td><code>micro_doppler_quadcopter</code>, <code>micro_doppler_bird</code></td><td>Configs for <code>micro-doppler</code></td></tr>
 <tr><td><code>randomization</code></td><td>A randomization config, not a scenario</td></tr>
 </tbody>
 </table></div>
@@ -145,7 +150,14 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
 </table></div>
-<p><code>studio</code> serves <code>http://127.0.0.1:8787</code> on the loopback interface only. Its map (MapLibre GL JS, WebGL 2) has a plan and a 3D view. With <b>Online background</b> ticked, the browser loads streets and buildings from OpenFreeMap and relief from Terrain Tiles, so those services see the area viewed; untick it for sensitive locations or offline use. The background, relief and buildings are for orientation and do not change the results. Studio runs are limited to 1,048,576 samples.</p>
+<h3>Spectra Studio</h3>
+<p><code>studio</code> serves <code>http://127.0.0.1:8787</code> on the loopback interface only. It loads an example or a scenario file, edits its JSON, lets you drag objects on the map, runs the scenario and saves it. Its map (MapLibre GL JS, WebGL 2) has a plan and a 3D view.</p>
+<ul>
+<li>Results: constellation, spectrum, spectrogram and reassigned spectrogram of a capture; radar measurement next to the truth; scenes played step by step on the map; coverage drawn on the map as a layer and, in 3D, as a volume; the validity report.</li>
+<li>Obstacles: a GeoJSON file of buildings is added to the scenario. <b>Use map obstacles</b> adds the buildings and relief of the background around the objects and the coverage grid. The map legend says which obstacles the coverage counts.</li>
+<li>With <b>Online background</b> ticked, the browser loads streets and buildings from OpenFreeMap and relief from Terrain Tiles, so those services see the area viewed; untick it for sensitive locations or offline use.</li>
+<li>Studio runs are limited to 1,048,576 samples and request bodies to 1 MiB.</li>
+</ul>
 <p><code>--seeds</code> is a half-open range of at most 100,000 seeds: <code>0..16</code> runs seeds 0 to 15.</p>
 <div class="table"><table>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
@@ -508,7 +520,7 @@ run = json.loads(spectra_sim.run_cuas(open("examples/scenarios/cuas_drone_isac.j
 
 <section id="rust">
 <h2>Rust library</h2>
-<p>The crate is named <code>spectra_sim</code>. The main entry points are <code>run_sigint</code> and <code>run_cuas</code> on a validated <code>Scenario</code>. Generate the API reference locally:</p>
+<p>The crate is named <code>spectra_sim</code>. The main entry points are <code>run_sigint</code>, <code>run_cuas</code>, <code>run_scene</code>, <code>run_coverage</code> and <code>simulate_micro_doppler</code>. Read scenarios from JSON: most public structs may gain fields in later versions and cannot be built field by field. Generate the API reference locally:</p>
 <pre><code>cargo doc --all-features --no-deps --open</code></pre>
 <p>Other modules cover bounded artifact input and output (<code>artifact_io</code>), resource reservations and task monitoring (<code>execution</code>), build provenance (<code>provenance</code>) and numerical reference checks (<code>scientific_validation</code>). Resource reservations are declarations, not operating-system quotas.</p>
 <h3>Checks before a change</h3>
@@ -539,10 +551,12 @@ cargo test --all-targets --all-features</code></pre>
 <ul>
 <li>Terrain is used by the <code>itm</code> model, whose validated paths are longer than 1 km, and by the <code>buildings</code> model, which treats it as diffraction obstacles only. Other models assume flat ground. Buildings are used only by the <code>buildings</code> model.</li>
 <li>Multipath in a capture is static and flat across the band.</li>
-<li>The OFDM waveform has no data modulation and no cyclic prefix.</li>
-<li>The radar cross-section has no aspect or frequency dependence.</li>
+<li>Buildings: no path around or through them and no ground reflection.</li>
+<li>OFDM synchronization is ideal and its channel flat, without coding.</li>
+<li>Without a 3GPP <code>sensing_model</code>, the radar cross-section has no aspect or frequency dependence.</li>
 <li>Radar output has no clutter. A detector is applied only to scene dwells with a <code>detection</code> block, and false alarms outside target cells are not generated.</li>
-<li>A SIGINT capture holds at most 16,384 samples and one emitter; a C-UAS run covers one target.</li>
+<li>A capture holds at most 16,384 samples; a <code>sigint</code> job has one emitter and a <code>cuas</code> job one target (scenes hold several of each).</li>
+<li>No drone or bird classifier is included. Recorded tracks and imported obstacles are only as accurate as their source.</li>
 </ul>
 </section>
 
@@ -554,6 +568,7 @@ cargo test --all-targets --all-features</code></pre>
 <li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/VALIDATION.md">Validation strategy</a></li>
 <li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/SDK_INTEGRATION.md">SDK integration and file contracts</a></li>
 <li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/ARTIFACT_IO.md">Artifact I/O</a> and <a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/EXECUTION_CONTRACTS.md">execution contracts</a></li>
+<li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/STABILITY.md">Stability of the interfaces</a></li>
 <li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/docs/RELEASE_GATES.md">Release gates</a></li>
 <li><a href="https://github.com/nailuJ-dev/spectra-sim/blob/main/SECURITY.md">Security policy</a></li>
 </ul>

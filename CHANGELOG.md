@@ -1,4 +1,12 @@
-## 0.8.0 (unreleased)
+## 1.0.0 (unreleased)
+
+Includes the 0.7.0 and 0.8.0 entries below, which were not published.
+
+### Changed
+- Interface freeze, described in `docs/STABILITY.md`. For Rust code: the public scenario and result structs and the enums that may grow are `#[non_exhaustive]`. Read scenarios from JSON, or use `Scene::new`, `SceneRadar::new`, `SceneCaptureSpec::new` and `Building::new`, and add a wildcard arm when matching.
+- The compatibility check in CI now rejects any breaking change of the Rust API.
+
+## 0.8.0 (not published)
 
 ### Added
 - `ofdm_qam` waveform: CP-OFDM with BPSK to 256QAM data, a demodulator, exact bit error rates and the `ber` command; `sigint_ofdm_qam` example.
@@ -17,7 +25,7 @@
 - `import-tracks` command and `import_tracks`: recorded ADS-B or Remote ID positions (CSV) become targets of a scene, with their cooperative identity.
 - Coverage maps: a `coverage` block and the `coverage` command give the best server, received power, SNR and SINR on a grid, as CSV, KML and WGS 84 GeoTIFF files. `coverage_urban` example; Spectra Studio shows the map.
 
-## 0.7.0 (unreleased)
+## 0.7.0 (not published)
 
 ### Fixed
 - The C-UAS sensor frame and candidate track are now simulated measurements (Swerling I fluctuation, range, velocity and angle errors, line-of-sight velocity only) instead of copies of the ground truth.

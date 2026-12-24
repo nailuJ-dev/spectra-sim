@@ -8,6 +8,15 @@ The project is designed for engineers and researchers working on wireless system
 
 Its goal is simple: provide reproducible RF environments that are realistic enough to develop, benchmark and stress-test sensing algorithms before field deployment.
 
+| Need | What it gives | Section |
+| --- | --- | --- |
+| Signal data | I/Q captures with truth, SigMF annotations, spectrograms, OFDM bit error rates | [Formats](#formats), [Spectrograms](#spectrograms) |
+| Drone detection | Radar and ISAC measurements, CFAR and detection probability, micro-Doppler, recorded ADS-B and Remote ID tracks | [Scenes over time](#scenes-over-time), [Micro-Doppler signals](#micro-doppler-signals) |
+| Radio coverage | Emission and reception maps in 2D and 3D, terrain and buildings, GeoTIFF and KML | [Coverage maps](#coverage-maps), [Real obstacles](#real-obstacles) |
+| Space links | Satellite passes, Doppler, atmospheric losses | [Satellite pass prediction](#satellite-pass-prediction) |
+
+The interfaces that 1.x versions keep are listed in [`docs/STABILITY.md`](docs/STABILITY.md).
+
 ## Quickstart
 
 ### Install
@@ -46,7 +55,8 @@ spectra-sim studio --port 0     # pick a free port
 
 * Load an embedded example or a scenario file, edit the JSON, and drag emitters, receivers and targets on the map.
 * Switch between a plan view and a 3D view with relief and buildings, and add your own building footprints from a GeoJSON file to the scenario.
-* Run the `sigint_job` and `cuas_job` of the scenario: signal truth, constellation, spectrum and spectrogram, or the radar measurement next to the truth.
+* Run the scenario: signal truth with constellation, spectrum and spectrograms; the radar measurement next to the truth; scenes played step by step; coverage drawn on the map in 2D or as a 3D volume.
+* Add the buildings and relief of the map to the scenario with **Use map obstacles** (see [Real obstacles](#real-obstacles)).
 * Read the validity report of the models the scenario uses, and save the edited scenario.
 
 The page calls the same library functions as the command line. The server listens on the loopback interface only, refuses requests from other hosts or web pages, and keeps nothing on disk. Studio runs are limited to 1048576 samples and request bodies to 1 MiB.
@@ -97,6 +107,9 @@ Each `sigint` / `cuas` run also writes `validity_report.md`. It lists, once each
 | Irregular Terrain Model (`itm_point_to_point`) | `sigint` and `cuas`, with `"kind": "itm"` | validated reference | NTIA ITM, point-to-point mode; matches the reference C++ results |
 | `micro_doppler_index` | C-UAS with rotor targets | experimental research | heuristic normalisation; makes the overall quality `EXPERIMENTAL` |
 | `ofdm_isac_resolution` | C-UAS with ISAC | validated reference | c/2B and c/(2Δf) relations |
+| `buildings` propagation | all jobs | validated with warnings | ITU-R P.526 diffraction over roofs and terrain, P.2040 wall reflections |
+
+The CFAR detector, the micro-Doppler time signal and coverage maps are checked by closed-form tests but do not write a validity report of their own.
 
 ### OFDM and bit error rates
 
@@ -277,22 +290,18 @@ The config names the TLE, the ground station (WGS-84 latitude, longitude, height
 
 Replace the `tle` object with `"omm": {"path": "satellite.json"}` (`.json`, `.kvn` or `.xml`) to propagate a CCSDS OMM, which also covers catalog numbers above 99999.
 
-## What's new in 0.8.0
+## What's new in 1.0.0
 
-Scenes with several moving emitters and targets: see [Scenes over time](#scenes-over-time). CP-OFDM with QAM data and bit error rate curves: see [OFDM and bit error rates](#ofdm-and-bit-error-rates). Not yet released.
+First stable release of the interfaces, not yet published.
 
-## What's new in 0.7.0
+* Scenes with several moving objects, and import of recorded ADS-B and Remote ID tracks.
+* Coverage maps of emission and reception, in 2D and 3D, over terrain and buildings, including those shown on the map.
+* CP-OFDM with QAM and bit error rates, calibrated and reassigned spectrograms, SigMF annotations.
+* Micro-Doppler time signals and CFAR detection.
+* Spectra Studio, 3GPP sensing targets and the Irregular Terrain Model in scenarios.
+* Physics fixes since 0.6.0 (sampled noise level, AGC, layered media, Fresnel refraction, Nyquist checks, UT1-UTC across leap seconds): numeric outputs differ from 0.6.0.
 
-Scenario files can now select the Irregular Terrain Model over a terrain grid the 3GPP TR 38.901 target RCS models, and buildings. See [Terrain and sensing targets in scenarios](#terrain-and-sensing-targets-in-scenarios). Not yet released.
-
-Also since 0.6.0:
-
-* Spectra Studio (`spectra-sim studio`).
-* Physics fixes: sampled noise level, AGC, layered media, Fresnel refraction, Nyquist checks, UT1-UTC across leap seconds. Numeric outputs differ from 0.6.0.
-* C-UAS sensor frames are simulated measurements (Swerling I fluctuation and estimation errors) instead of copies of the truth.
-* `space-pass` accepts a CCSDS OMM and, on request, the `finals2000A` prediction rows.
-
-See [`CHANGELOG.md`](CHANGELOG.md) for details.
+See [`CHANGELOG.md`](CHANGELOG.md) for details, including what Rust code must change.
 
 ## What's new in 0.6.0
 
@@ -312,7 +321,8 @@ Command-line `validate`, `examples`, `replay`, `sweep`, `plot` and `schema`; `.n
 * `space-pass` reads the EOP file you provide and downloads nothing; its Doppler is first order (no relativistic terms) and SGP4 accuracy limits the absolute geometry.
 * Release binaries are built on GitHub's `ubuntu-latest`, `macos-latest` (Apple silicon, so no Intel macOS binary) and `windows-latest` runners; the Linux binary links the runner's glibc.
 * The `sigint-run` / `cuas-run` JSON Schemas describe in-memory run results, not a single file written by the CLI.
-* C-UAS estimation errors follow the Cramer-Rao style law `resolution / sqrt(2 SNR)`. At high integrated SNR they are far smaller than the biases, clutter and calibration errors of a real radar, which are not modelled, and no detection threshold is applied.
+* C-UAS estimation errors follow the Cramer-Rao style law `resolution / sqrt(2 SNR)`. At high integrated SNR they are far smaller than the biases, clutter and calibration errors of a real radar, which are not modelled. A detection threshold is applied only to scene dwells with a `detection` block.
+* Buildings are not diffracted around or through, and there is no ground reflection with them. No drone or bird classifier is included.
 * The Python package is not published to PyPI; build it from source (see above).
 
 ## What it does
@@ -322,7 +332,8 @@ Command-line `validate`, `examples`, `replay`, `sweep`, `plot` and `schema`; `.n
 Core capabilities include:
 
 * RF signal and I/Q scenario generation
-* radar and RF sensing simulation
+* radar and RF sensing simulation, with CFAR detection and micro-Doppler
+* moving scenes, recorded tracks and coverage maps over terrain and buildings
 * 5G / ISAC scenarios
 * multipath and propagation effects
 * deterministic simulation and replay

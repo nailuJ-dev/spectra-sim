@@ -1,6 +1,7 @@
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum SimError {
     #[error("invalid argument: {0}")]
     InvalidArgument(String),
