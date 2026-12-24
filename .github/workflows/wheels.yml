@@ -28,6 +28,10 @@ jobs:
           - { label: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin, extra: "" }
           - { label: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc, extra: "" }
     runs-on: ${{ matrix.os }}
+    env:
+      # Use the toolchain installed below. Without this, rust-toolchain.toml
+      # makes rustup add its lint components, which fails on the arm64 runner.
+      RUSTUP_TOOLCHAIN: "1.85.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
