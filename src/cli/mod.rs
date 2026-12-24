@@ -3,6 +3,7 @@
 mod ber_cmd;
 mod coverage_cmd;
 mod examples;
+mod import_cmd;
 mod io;
 mod micro_cmd;
 mod plot_cmd;
@@ -75,6 +76,21 @@ pub enum ExtraFormat {
     Sigmf,
 }
 
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum SourceArg {
+    Adsb,
+    RemoteId,
+}
+
+impl From<SourceArg> for spectra_sim::TrackSource {
+    fn from(value: SourceArg) -> Self {
+        match value {
+            SourceArg::Adsb => Self::Adsb,
+            SourceArg::RemoteId => Self::RemoteId,
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Run a SIGINT scenario and write the capture, truth and manifest.
@@ -118,6 +134,22 @@ enum Command {
         config: PathBuf,
         /// Output directory.
         #[arg(long, default_value = "artifacts/micro-doppler")]
+        out: PathBuf,
+    },
+    /// Turn recorded ADS-B or Remote ID positions (CSV) into a scene scenario.
+    ImportTracks {
+        /// CSV file with time, icao24 or uas_id, lat, lon and geoaltitude or altitude_m.
+        csv: PathBuf,
+        /// Scenario with a scene block, whose sensors observe the tracks.
+        #[arg(long)]
+        scenario: PathBuf,
+        #[arg(long, value_enum)]
+        source: SourceArg,
+        /// Target of the scenario copied for every track (default: the first).
+        #[arg(long)]
+        template: Option<String>,
+        /// Scenario file to write.
+        #[arg(long, default_value = "artifacts/tracks.json")]
         out: PathBuf,
     },
     /// Apply domain randomization to a scenario.
@@ -284,6 +316,13 @@ fn dispatch(command: Command) -> Result<()> {
         Command::Scene { scenario, out } => cmd_scene(&scenario, &out),
         Command::Coverage { scenario, out } => coverage_cmd::run(&scenario, &out),
         Command::MicroDoppler { config, out } => micro_cmd::run(&config, &out),
+        Command::ImportTracks {
+            csv,
+            scenario,
+            source,
+            template,
+            out,
+        } => import_cmd::run(&csv, &scenario, source.into(), template.as_deref(), &out),
         Command::Randomize {
             scenario,
             randomization,

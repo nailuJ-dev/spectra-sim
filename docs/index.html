@@ -138,6 +138,7 @@ spectra-sim cuas cuas_drone_isac.json --out out/cuas</code></pre>
 <tr><td><code>ber</code></td><td>OFDM bit error rates in white noise, measured and exact</td><td><code>--out</code> (<code>artifacts/ber</code>), <code>--max-eb-n0-db</code> (16), <code>--bits</code> (200,000), <code>--seed</code> (1)</td></tr>
 <tr><td><code>coverage &lt;scenario&gt;</code></td><td>Coverage map of the <code>coverage</code> block</td><td><code>--out</code> (<code>artifacts/coverage</code>)</td></tr>
 <tr><td><code>micro-doppler &lt;config&gt;</code></td><td>Echo of a rotor drone or a bird over one dwell</td><td><code>--out</code> (<code>artifacts/micro-doppler</code>)</td></tr>
+<tr><td><code>import-tracks &lt;csv&gt;</code></td><td>Recorded ADS-B or Remote ID positions to a scene scenario</td><td><code>--scenario</code>, <code>--source adsb|remote-id</code>, <code>--template</code>, <code>--out</code> (<code>artifacts/tracks.json</code>)</td></tr>
 <tr><td><code>studio</code></td><td>Local web page to edit, run and inspect scenarios</td><td><code>--port</code> (8787, 0 picks a free port)</td></tr>
 <tr><td><code>schema &lt;kind&gt;</code></td><td>Print a JSON Schema</td><td><code>scenario</code>, <code>sigint-run</code>, <code>cuas-run</code>, <code>scene-run</code>, <code>pass-config</code>, <code>pass-result</code></td></tr>
 </tbody>
@@ -213,6 +214,9 @@ L = J + (1 − exp(−J / 6)) (10 + 0.02 d[km])</code></pre>
 <p><b>Emission coverage</b>: a copy of the receiver is moved over the grid, and a point holds the best server by received power. <b>Reception coverage</b> (<code>emitter_id</code> set): the receiver stays where it is and that emitter is moved over the grid; interference comes from the other emitters at their places. In both, a value equals the single link budget at that position.</p>
 <p>Spectra Studio draws the result on the map: the chosen height as a flat layer, and in the 3D view the volume of the cells at or above a threshold, each height standing for the slab halfway to its neighbours. See the <code>coverage_urban</code> and <code>coverage_reception</code> examples.</p>
 <p>Points within 1 m of the other end of the link, or inside a building, have no value: indoor reception is not modelled. Random propagation (<code>rician</code>) is rejected, and the grid is limited to 200,000 points times heights times emitters. In GeoTIFF files each pixel centre is a grid point, in a transverse Mercator projection of WGS 84 centred on the scenario origin with unit scale; it matches the local East-North plane to a few centimetres within 10 km. CSV and KML give geodetic coordinates directly. See the <code>coverage_urban</code> example.</p>
+
+<h3>Recorded tracks</h3>
+<p><code>import-tracks</code> reads decoded positions from a CSV file with the columns <code>time</code> (Unix seconds), <code>icao24</code> or <code>uas_id</code>, <code>lat</code>, <code>lon</code> (degrees) and <code>geoaltitude</code> or <code>altitude_m</code> (metres above the WGS 84 ellipsoid, not barometric altitude). Positions are converted to the East-North-Up frame of the scenario origin through Earth-centred coordinates. Each identifier becomes a target copied from a template target, following straight segments between its points; the base scenario needs a <code>scene</code> block, whose duration becomes the span of the data (at most 10,000 steps and waypoints). Raw Mode S or Remote ID frames are not decoded.</p>
 
 <h3>Waveforms</h3>
 <div class="table"><table>

@@ -158,6 +158,20 @@ spectra-sim micro-doppler drone.json --out out/drone   # signal.npy, truth.json,
 ### Spectrograms
 
 `plot` and Spectra Studio draw a calibrated spectrogram (Hann window, power spectral density in dBFS/Hz, frequency offset from the carrier, window-centre times, peaks kept when cells are merged) and a reassigned spectrogram, which locates isolated tones, pulse edges and chirps more sharply than the window resolution. The window still limits how close two components can be and be told apart.
+### Recorded ADS-B and Remote ID tracks
+
+`import-tracks` turns decoded positions into scene targets, so a scenario's sensors observe real flights.
+
+```bash
+spectra-sim examples show scene_two_drones > base.json
+spectra-sim import-tracks examples/tracks/remote_id_synthetic.csv --scenario base.json --source remote-id --out tracks.json
+spectra-sim scene tracks.json --out out/tracks
+```
+
+* The CSV needs a header with `time` (Unix seconds), `icao24` or `uas_id`, `lat`, `lon` (degrees) and `geoaltitude` or `altitude_m` (metres above the WGS 84 ellipsoid). OpenSky state vectors have these columns. Barometric altitude is not accepted.
+* Each identifier becomes a target copied from `--template` (or the first target), with its cooperative identity set; the targets of the base scenario are replaced. The scene duration becomes the span of the data.
+* Rows without a time, identifier or position, or repeating a time, are skipped and counted.
+* Raw Mode S or Remote ID frames are not decoded. The sample file is synthetic.
 
 ### Terrain and sensing targets in scenarios
 
