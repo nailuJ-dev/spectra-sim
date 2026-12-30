@@ -193,7 +193,7 @@ jobs:
       # rustsec/audit-check compiles cargo-audit with the toolchain pinned by
       # rust-toolchain.toml (1.85.0), which the latest cargo-audit no longer builds
       # on. Install the prebuilt binary and run the same gate as release_check.sh.
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2
         with:
           tool: cargo-audit
       - run: cargo audit --deny warnings
@@ -250,7 +250,7 @@ jobs:
           toolchain: "1.85.0"
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2
         with:
           tool: cargo-llvm-cov
       - run: cargo llvm-cov --all-features --fail-under-lines 76 --lcov --output-path lcov.info
@@ -284,7 +284,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: fuzz
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2
         with:
           tool: cargo-fuzz
       # ASan requires a supported dynamically linked target. Do not infer the
